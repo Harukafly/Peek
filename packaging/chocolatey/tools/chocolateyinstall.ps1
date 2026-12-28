@@ -10,8 +10,8 @@ $exePath = Join-Path $toolsDir 'Peek.exe'
 $packageArgs = @{
     packageName    = $env:ChocolateyPackageName
     fileFullPath  = $exePath
-    url64bit      = 'https://github.com/HaBaDEDE/Peek/releases/download/v0.1.0/Peek.exe'
-    checksum64    = '9A93D452897B121307490FD905BCDBCE842096041A74C49B449E2AB1754BF783'
+    url64bit      = 'https://github.com/Harukafly/Peek/releases/download/v1.0.0/Peek.exe'
+    checksum64    = '6EFC694D8985F9B1DECFA1C7B2EE1368FFB411E8F7395701B040A0D52CA66977'
     checksumType64 = 'sha256'
 }
 

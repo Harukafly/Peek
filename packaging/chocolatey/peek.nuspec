@@ -2,17 +2,17 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>peek</id>
-    <version>0.1.0</version>
+    <version>1.0.0</version>
     <title>Peek</title>
     <authors>HaBaDEDE</authors>
     <owners>HaBaDEDE</owners>
-    <projectUrl>https://github.com/HaBaDEDE/Peek</projectUrl>
-    <projectSourceUrl>https://github.com/HaBaDEDE/Peek</projectSourceUrl>
-    <packageSourceUrl>https://github.com/HaBaDEDE/Peek/tree/main/packaging/chocolatey</packageSourceUrl>
-    <docsUrl>https://habadede.github.io/Peek/</docsUrl>
-    <bugTrackerUrl>https://github.com/HaBaDEDE/Peek/issues</bugTrackerUrl>
-    <iconUrl>https://cdn.jsdelivr.net/gh/HaBaDEDE/Peek@v0.1.0/docs/images/peek-icon.png</iconUrl>
-    <licenseUrl>https://github.com/HaBaDEDE/Peek/blob/v0.1.0/LICENSE</licenseUrl>
+    <projectUrl>https://github.com/Harukafly/Peek</projectUrl>
+    <projectSourceUrl>https://github.com/Harukafly/Peek</projectSourceUrl>
+    <packageSourceUrl>https://github.com/Harukafly/Peek/tree/main/packaging/chocolatey</packageSourceUrl>
+    <docsUrl>https://harukafly.github.io/Peek/</docsUrl>
+    <bugTrackerUrl>https://github.com/Harukafly/Peek/issues</bugTrackerUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/Harukafly/Peek@v1.0.0/docs/images/peek-icon.png</iconUrl>
+    <licenseUrl>https://github.com/Harukafly/Peek/blob/v1.0.0/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description><![CDATA[Peek is a tiny native Windows utility that answers three focused system questions:
 
@@ -22,7 +22,7 @@
 
 Peek is a portable C++/Win32 application. It runs offline without accounts, telemetry, a web runtime, or an additional framework. The interface supports English and Simplified Chinese.]]></description>
     <summary>Tiny native Windows utility for transient processes, file locks, and UI inspection.</summary>
-    <releaseNotes>Initial public release. Includes Ghost, Unlock, Focus, tray controls, global hotkeys, and English/Chinese UI. See https://github.com/HaBaDEDE/Peek/releases/tag/v0.1.0</releaseNotes>
+    <releaseNotes>Adds history browsing, Explorer integration, Focus freeze and system colors. Includes Ghost, Unlock, Focus, tray controls, global hotkeys, and English/Chinese UI. See https://github.com/Harukafly/Peek/releases/tag/v1.0.0</releaseNotes>
     <copyright>Copyright (c) 2026 HaBaDEDE</copyright>
     <tags>peek windows win32 native portable utility process-monitor file-lock file-unlocker ui-automation</tags>
   </metadata>

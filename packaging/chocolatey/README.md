@@ -11,7 +11,7 @@ choco pack peek.nuspec
 Test it in an isolated Windows environment before publishing:
 
 ```powershell
-choco install peek --source . --version 0.1.0
+choco install peek --source . --version 1.0.0
 choco uninstall peek
 ```
 
