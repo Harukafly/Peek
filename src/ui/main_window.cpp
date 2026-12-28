@@ -7,6 +7,7 @@
 #include <commdlg.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <windowsx.h>
 
@@ -25,6 +26,42 @@ constexpr COLORREF kText = RGB(28, 31, 36);
 constexpr COLORREF kMuted = RGB(101, 108, 119);
 constexpr COLORREF kAccent = RGB(48, 112, 232);
 constexpr COLORREF kBorder = RGB(224, 227, 232);
+
+constexpr auto shellKey = L"Software\\Classes\\*\\shell\\Peek.Unlock";
+bool ShellEnabled() {
+    return RegGetValueW(HKEY_CURRENT_USER, shellKey, L"MUIVerb", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+}
+void ToggleShell(HWND hwnd) {
+    auto set = [](const wchar_t* sub, const wchar_t* name, const std::wstring& value) {
+        return RegSetKeyValueW(HKEY_CURRENT_USER, sub, name, REG_SZ, value.c_str(),
+                              static_cast<DWORD>((value.size()+1)*sizeof(wchar_t)));
+    };
+    wchar_t exe[32768]{};
+    GetModuleFileNameW(nullptr, exe, 32768);
+    auto result = ShellEnabled() ? RegDeleteTreeW(HKEY_CURRENT_USER, shellKey) :
+        set(L"Software\\Classes\\*\\shell\\Peek.Unlock\\command", nullptr,
+            std::wstring(L"\"") + exe + L"\" --unlock \"%1\"");
+    if (!result && !ShellEnabled() && RegGetValueW(HKEY_CURRENT_USER,
+        L"Software\\Classes\\*\\shell\\Peek.Unlock\\command", nullptr, RRF_RT_REG_SZ, nullptr,nullptr,nullptr)==ERROR_SUCCESS)
+        result = set(shellKey, L"MUIVerb", L"Peek · Unlock");
+    if (result) MessageBoxW(hwnd,L"Explorer menu error",L"Peek",MB_ICONERROR);
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+void CopyResult(HWND hwnd, const FocusSnapshot& s) {
+    std::wstring info = s.process.name + L" (PID " + std::to_wstring(s.process.pid) + L")\r\n" +
+        s.process.exe_path + L"\r\n" + s.window.class_name + L"\r\n" + s.window.title +
+        L"\r\n" + s.automation.control_type + L" " + s.automation.automation_id + L" " + s.automation.name;
+    if (!OpenClipboard(hwnd)) return;
+    auto bytes = (info.size()+1)*sizeof(wchar_t);
+    auto h = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (auto p = GlobalLock(h)) {
+        memcpy(p,info.c_str(),bytes);
+        GlobalUnlock(h);
+        if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT,h)) h = nullptr;
+    }
+    if (h) GlobalFree(h);
+    CloseClipboard();
+}
 
 constexpr int kMinimizeCloseButton = 2001;
 constexpr int kExitCloseButton = 2002;
@@ -128,6 +165,15 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
     DragAcceptFiles(hwnd_, TRUE);
     overlay_.Create(instance);
     AddTrayIcon();
+    int argc{};
+    auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (args && argc == 3 && std::wstring(args[1]) == L"--unlock") {
+        file_mode_ = true;
+        QueryUnlock(args[2]);
+        LocalFree(args);
+        return true;
+    }
+    if (args) LocalFree(args);
     if (!RegisterHotKey(hwnd_, kGhostHotkey, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'G')) {
         error = Texts().ghost_hotkey_error;
     }
@@ -202,6 +248,10 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             else if (wparam == kFocusHotkey) { ShowMain(Tab::Focus); ToggleFocus(); }
             return 0;
         case WM_KEYDOWN:
+            if (tab_ == Tab::Focus && has_focus_snapshot_) {
+                if (wparam == VK_SPACE && focus_ && focus_->Active()) ToggleFocus();
+                if (wparam == 'C' && GetKeyState(VK_CONTROL)<0) CopyResult(hwnd_,focus_snapshot_);
+            }
             if (wparam == VK_ESCAPE && focus_ && focus_->Active()) { focus_->Stop(); KillTimer(hwnd_, 7); overlay_.Hide(); InvalidateRect(hwnd_, nullptr, FALSE); }
             return 0;
         case WM_TIMER:
@@ -218,6 +268,7 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
         case kGhostChanged:
             if (tab_ == Tab::Ghost) InvalidateRect(hwnd_, nullptr, FALSE); return 0;
         case kFocusChanged: {
+            if (!focus_ || !focus_->Active()) return 0;
             {
                 std::lock_guard lock(pending_focus_mutex_);
                 if (!pending_focus_) return 0;
@@ -245,13 +296,14 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             return 0;
         }
         case WM_COMMAND:
-            if (LOWORD(wparam) == kOpenCommand) ShowMain(Tab::Ghost);
+            if (LOWORD(wparam) == 3100) ToggleShell(hwnd_);
+            else if (LOWORD(wparam) == kOpenCommand) ShowMain(Tab::Ghost);
             else if (LOWORD(wparam) == kExitCommand) DestroyWindow(hwnd_);
             else if (LOWORD(wparam) == kSettingsCommand) ShowSettings();
             else if (LOWORD(wparam) == kEnglishCommand) SetLanguage(Language::English);
             else if (LOWORD(wparam) == kChineseCommand) SetLanguage(Language::ChineseSimplified);
             return 0;
-        case WM_CLOSE: HandleCloseRequest(); return 0;
+        case WM_CLOSE: if (file_mode_) DestroyWindow(hwnd_); else HandleCloseRequest(); return 0;
         case WM_DESTROY:
             if (focus_ && focus_->Active()) focus_->Stop();
             overlay_.Hide(); RemoveTrayIcon();
@@ -387,7 +439,8 @@ void MainWindow::PaintFocus(HDC dc, const RECT&) {
     const auto& strings = Texts();
     SelectObject(dc, font_);
     RECT intro = R(18, 70, 402, 106, dpi_);
-    Text(dc, strings.focus_question, intro, kMuted);
+    Text(dc, has_focus_snapshot_ ? (language_ == Language::English ?
+        L"Space  Freeze     Ctrl+C  Copy     Esc  Stop" : L"空格  固定     Ctrl+C  复制     Esc  停止") : strings.focus_question, intro, kMuted);
     const bool active = focus_ && focus_->Active();
     RECT action = R(18, 108, 402, 148, dpi_); Fill(dc, action, active ? RGB(232,239,252) : kAccent);
     SelectObject(dc, font_bold_); Text(dc, active ? strings.inspecting : strings.start_inspect, action, active ? kAccent : RGB(255,255,255), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -482,6 +535,8 @@ void MainWindow::ShowTrayMenu(POINT point) {
     AppendMenuW(languages, MF_STRING | (language_ == Language::English ? MF_CHECKED : 0), kEnglishCommand, L"English");
     AppendMenuW(languages, MF_STRING | (language_ == Language::ChineseSimplified ? MF_CHECKED : 0), kChineseCommand, L"简体中文");
     AppendMenuW(menu, MF_STRING, kOpenCommand, strings.tray_open);
+    AppendMenuW(menu, MF_STRING | (ShellEnabled()?MF_CHECKED:0), 3100,
+        language_ == Language::English ? L"Explorer file menu" : L"资源管理器文件右键菜单");
     AppendMenuW(menu, MF_STRING, kSettingsCommand, strings.tray_settings);
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(languages), strings.tray_language);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);

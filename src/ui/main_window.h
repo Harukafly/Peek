@@ -91,6 +91,7 @@ private:
     std::wstring unlock_error_;
     std::vector<LockOwner> lock_owners_;
     int selected_owner_{-1};
+    bool file_mode_{};
     std::vector<GhostEvent> history_;
     std::size_t offset_{};
     std::uint64_t expanded_event_{};
