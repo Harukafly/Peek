@@ -3,7 +3,6 @@
 PackageIdentifier: HaBaDEDE.Peek
 PackageVersion: 1.0.0
 InstallerType: portable
-Scope: user
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
