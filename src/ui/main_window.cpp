@@ -20,12 +20,23 @@
 namespace peek {
 namespace {
 
-constexpr COLORREF kBackground = RGB(247, 248, 250);
-constexpr COLORREF kSurface = RGB(255, 255, 255);
-constexpr COLORREF kText = RGB(28, 31, 36);
-constexpr COLORREF kMuted = RGB(101, 108, 119);
-constexpr COLORREF kAccent = RGB(48, 112, 232);
-constexpr COLORREF kBorder = RGB(224, 227, 232);
+COLORREF kBackground, kSurface, kText, kMuted, kAccent, kBorder, soft, tint;
+void ApplyTheme(HWND hwnd) {
+    DWORD light = 1, size = sizeof(light);
+    RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&size);
+    BOOL dark = !light;
+    DwmSetWindowAttribute(hwnd,20,&dark,sizeof(dark));
+    kBackground = dark ? RGB(24,26,30) : RGB(247,248,250);
+    kSurface = dark ? RGB(34,37,43) : RGB(255,255,255);
+    kText = dark ? RGB(242,244,248) : RGB(28,31,36);
+    kMuted = dark ? RGB(180,188,202) : RGB(89,97,110);
+    kAccent = dark ? RGB(111,166,255) : RGB(32,94,203);
+    kBorder = dark ? RGB(59,64,72) : RGB(224,227,232);
+    soft = dark ? RGB(49,54,62) : RGB(236,239,244);
+    tint = dark ? RGB(35,53,81) : RGB(232,240,255);
+    InvalidateRect(hwnd,nullptr,FALSE);
+}
 
 constexpr auto shellKey = L"Software\\Classes\\*\\shell\\Peek.Unlock";
 bool ShellEnabled() {
@@ -164,6 +175,7 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
     DwmSetWindowAttribute(hwnd_, static_cast<DWORD>(33), &preference, sizeof(preference));
     DragAcceptFiles(hwnd_, TRUE);
     overlay_.Create(instance);
+    ApplyTheme(hwnd_);
     AddTrayIcon();
     int argc{};
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -174,13 +186,26 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
         return true;
     }
     if (args) LocalFree(args);
-    if (!RegisterHotKey(hwnd_, kGhostHotkey, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'G')) {
-        error = Texts().ghost_hotkey_error;
-    }
-    RegisterHotKey(hwnd_, kFocusHotkey, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'F');
+    DWORD alt{}, bytes = sizeof(alt);
+    RegGetValueW(HKEY_CURRENT_USER,L"Software\\Peek",L"AltKeys",RRF_RT_REG_DWORD,nullptr,&alt,&bytes);
+    BindKeys(alt != 0,error);
     ShowWindow(hwnd_, show_command == SW_HIDE ? SW_HIDE : SW_SHOW);
     UpdateWindow(hwnd_);
     return true;
+}
+
+void MainWindow::BindKeys(bool alt, std::wstring& error) {
+    UnregisterHotKey(hwnd_,kGhostHotkey);
+    UnregisterHotKey(hwnd_,kFocusHotkey);
+    UINT mods = MOD_CONTROL | MOD_NOREPEAT | (alt ? MOD_ALT : MOD_SHIFT);
+    alt_keys_ = alt;
+    for (auto key : {'G','F'}) {
+        if (!RegisterHotKey(hwnd_,key=='G'?kGhostHotkey:kFocusHotkey,mods,key)) {
+            error += alt ? L"Ctrl+Alt+" : L"Ctrl+Shift+";
+            error += key;
+            error += language_ == Language::English ? L" unavailable\n" : L" 不可用\n";
+        }
+    }
 }
 
 int MainWindow::Run() {
@@ -223,6 +248,7 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
         return 0;
     }
     switch (message) {
+        case WM_SETTINGCHANGE: ApplyTheme(hwnd_); return 0;
         case WM_MOUSEWHEEL:
             if (tab_ == Tab::Ghost && !history_.empty()) {
                 expanded_event_ = 0;
@@ -296,7 +322,20 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             return 0;
         }
         case WM_COMMAND:
-            if (LOWORD(wparam) == 3100) ToggleShell(hwnd_);
+            if (LOWORD(wparam) == 3101) {
+                std::wstring error;
+                BindKeys(!alt_keys_,error);
+                if (!error.empty()) {
+                    std::wstring ignored;
+                    BindKeys(!alt_keys_,ignored);
+                    MessageBoxW(hwnd_,error.c_str(),L"Peek",MB_ICONWARNING);
+                } else {
+                    DWORD alt = alt_keys_;
+                    RegSetKeyValueW(HKEY_CURRENT_USER,L"Software\\Peek",L"AltKeys",REG_DWORD,&alt,sizeof(alt));
+                }
+                InvalidateRect(hwnd_,nullptr,FALSE);
+            }
+            else if (LOWORD(wparam) == 3100) ToggleShell(hwnd_);
             else if (LOWORD(wparam) == kOpenCommand) ShowMain(Tab::Ghost);
             else if (LOWORD(wparam) == kExitCommand) DestroyWindow(hwnd_);
             else if (LOWORD(wparam) == kSettingsCommand) ShowSettings();
@@ -335,7 +374,7 @@ void MainWindow::PaintHeader(HDC dc, const RECT& client) {
         if (active) { RECT bar{tab.left + S(14, dpi_), tab.bottom - S(3, dpi_), tab.right - S(14, dpi_), tab.bottom}; Fill(dc, bar, kAccent); }
     }
     RECT language = R(326, 14, 402, 44, dpi_);
-    Fill(dc, language, RGB(241, 244, 249));
+    Fill(dc, language, soft);
     Text(dc, strings.language_switch, language, kAccent, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     Line(dc, 0, header.bottom - 1, client.right, header.bottom - 1, kBorder);
 }
@@ -397,9 +436,9 @@ void MainWindow::PaintGhost(HDC dc, const RECT& body) {
             else if (!event.window.title.empty()) full += L"\n" + event.window.title;
             Text(dc, full, extra, kMuted, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_END_ELLIPSIS);
             RECT reveal{card.left + S(12,dpi_), card.top + S(91,dpi_), card.left + S(178,dpi_), card.bottom - S(7,dpi_)};
-            Fill(dc, reveal, RGB(231,234,239)); Text(dc, strings.open_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            Fill(dc, reveal, soft); Text(dc, strings.open_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             RECT inspect{card.left + S(188,dpi_), card.top + S(91,dpi_), card.right - S(12,dpi_), card.bottom - S(7,dpi_)};
-            Fill(dc, inspect, RGB(232,239,252)); Text(dc, strings.enter_focus, inspect, kAccent, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            Fill(dc, inspect, tint); Text(dc, strings.enter_focus, inspect, kAccent, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
         y += height + 8;
     }
@@ -412,7 +451,7 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
     Text(dc, strings.unlock_question, intro, kMuted);
     RECT drop = R(18, 108, 402, 168, dpi_); Fill(dc, drop, kSurface); Frame(dc, drop, kBorder);
     Text(dc, unlock_path_.empty() ? strings.drop_file : Elide(unlock_path_, 54), drop, unlock_path_.empty() ? kMuted : kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    RECT choose = R(18, 178, 132, 212, dpi_); Fill(dc, choose, kAccent); SelectObject(dc, font_bold_); Text(dc, strings.choose_file, choose, RGB(255,255,255), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    RECT choose = R(18, 178, 132, 212, dpi_); Fill(dc, choose, kAccent); SelectObject(dc, font_bold_); Text(dc, strings.choose_file, choose, kBackground, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, font_);
     if (!unlock_error_.empty()) { RECT err = R(144, 178, 402, 212, dpi_); Text(dc, LocalizeUnlockError(unlock_error_), err, RGB(181, 48, 48)); }
     else if (!unlock_path_.empty()) { RECT ok = R(144, 178, 402, 212, dpi_); Text(dc, lock_owners_.empty() ? strings.no_owner : std::to_wstring(lock_owners_.size()) + L" " + strings.owners_found, ok, kMuted); }
@@ -420,7 +459,7 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
     int y = 224;
     for (std::size_t i = 0; i < std::min<std::size_t>(lock_owners_.size(), 4); ++i) {
         const auto& owner = lock_owners_[i];
-        RECT row = R(18, y, 402, y + 52, dpi_); Fill(dc, row, selected_owner_ == static_cast<int>(i) ? RGB(235,242,255) : kSurface); Frame(dc, row, kBorder);
+        RECT row = R(18, y, 402, y + 52, dpi_); Fill(dc, row, selected_owner_ == static_cast<int>(i) ? tint : kSurface); Frame(dc, row, kBorder);
         HICON icon = icons_.Get(owner.process.exe_path);
         DrawIconEx(dc, row.left + S(10,dpi_), row.top + S(14,dpi_), icon, S(22,dpi_), S(22,dpi_), 0, nullptr, DI_NORMAL);
         SelectObject(dc, font_bold_); RECT name{row.left + S(42,dpi_), row.top + S(4,dpi_), row.right - S(8,dpi_), row.top + S(27,dpi_)};
@@ -430,7 +469,7 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
         y += 60;
     }
     if (selected_owner_ >= 0) {
-        RECT reveal = R(18, 484, 188, 522, dpi_); Fill(dc, reveal, RGB(231,234,239)); Text(dc, strings.open_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        RECT reveal = R(18, 484, 188, 522, dpi_); Fill(dc, reveal, soft); Text(dc, strings.open_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         RECT terminate = R(198, 484, 402, 522, dpi_); Fill(dc, terminate, RGB(252,232,232)); Text(dc, strings.end_process, terminate, RGB(166,45,45), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 }
@@ -442,8 +481,10 @@ void MainWindow::PaintFocus(HDC dc, const RECT&) {
     Text(dc, has_focus_snapshot_ ? (language_ == Language::English ?
         L"Space  Freeze     Ctrl+C  Copy     Esc  Stop" : L"空格  固定     Ctrl+C  复制     Esc  停止") : strings.focus_question, intro, kMuted);
     const bool active = focus_ && focus_->Active();
-    RECT action = R(18, 108, 402, 148, dpi_); Fill(dc, action, active ? RGB(232,239,252) : kAccent);
-    SelectObject(dc, font_bold_); Text(dc, active ? strings.inspecting : strings.start_inspect, action, active ? kAccent : RGB(255,255,255), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    RECT action = R(18, 108, 402, 148, dpi_); Fill(dc, action, active ? tint : kAccent);
+    SelectObject(dc, font_bold_); std::wstring label = strings.start_inspect;
+    if (alt_keys_ || file_mode_) label = label.substr(0,label.find(L"·")) + (file_mode_ ? L"" : L"·  Ctrl+Alt+F");
+    Text(dc, active ? strings.inspecting : label, action, active ? kAccent : kBackground, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, font_);
     if (!has_focus_snapshot_) { RECT empty = R(18, 164, 402, 208, dpi_); Text(dc, strings.move_pointer, empty, kMuted); return; }
 
@@ -467,7 +508,7 @@ void MainWindow::PaintFocus(HDC dc, const RECT&) {
     field(strings.value, Elide(s.automation.value, 45));
     field(strings.uia_bounds, s.automation.available ? RectText(s.automation.bounds) : strings.unavailable);
     if (!s.process.exe_path.empty()) {
-        RECT reveal = R(18, 492, 402, 526, dpi_); Fill(dc, reveal, RGB(231,234,239));
+        RECT reveal = R(18, 492, 402, 526, dpi_); Fill(dc, reveal, soft);
         Text(dc, strings.open_process_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 }
@@ -535,6 +576,7 @@ void MainWindow::ShowTrayMenu(POINT point) {
     AppendMenuW(languages, MF_STRING | (language_ == Language::English ? MF_CHECKED : 0), kEnglishCommand, L"English");
     AppendMenuW(languages, MF_STRING | (language_ == Language::ChineseSimplified ? MF_CHECKED : 0), kChineseCommand, L"简体中文");
     AppendMenuW(menu, MF_STRING, kOpenCommand, strings.tray_open);
+    if (!file_mode_) AppendMenuW(menu, MF_STRING | (alt_keys_?MF_CHECKED:0),3101,L"Ctrl+Alt+G / F");
     AppendMenuW(menu, MF_STRING | (ShellEnabled()?MF_CHECKED:0), 3100,
         language_ == Language::English ? L"Explorer file menu" : L"资源管理器文件右键菜单");
     AppendMenuW(menu, MF_STRING, kSettingsCommand, strings.tray_settings);
