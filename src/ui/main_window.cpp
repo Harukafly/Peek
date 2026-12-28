@@ -177,6 +177,15 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
         return 0;
     }
     switch (message) {
+        case WM_MOUSEWHEEL:
+            if (tab_ == Tab::Ghost && !history_.empty()) {
+                expanded_event_ = 0;
+                if (GET_WHEEL_DELTA_WPARAM(wparam) < 0) {
+                    if (offset_ + 1 < history_.size()) ++offset_;
+                } else if (offset_) --offset_;
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
+            return 0;
         case WM_PAINT: {
             PAINTSTRUCT paint{}; HDC dc = BeginPaint(hwnd_, &paint); Paint(dc); EndPaint(hwnd_, &paint); return 0;
         }
@@ -189,7 +198,7 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             return 0;
         }
         case WM_HOTKEY:
-            if (wparam == kGhostHotkey) ShowMain(Tab::Ghost);
+            if (wparam == kGhostHotkey) { offset_ = expanded_event_ = 0; ShowMain(Tab::Ghost); }
             else if (wparam == kFocusHotkey) { ShowMain(Tab::Focus); ToggleFocus(); }
             return 0;
         case WM_KEYDOWN:
@@ -281,13 +290,36 @@ void MainWindow::PaintHeader(HDC dc, const RECT& client) {
 
 void MainWindow::PaintGhost(HDC dc, const RECT& body) {
     SelectObject(dc, font_);
-    auto items = events_.Snapshot();
+    if (!offset_ && !expanded_event_) {
+        history_.clear();
+        for (auto& item : events_.Snapshot()) {
+            // Fold adjacent signals from the same short burst, keeping visible evidence.
+            if (!history_.empty() && item.process.pid) {
+                auto& row = history_.back();
+                auto age = row.timestamp - item.timestamp;
+                if (row.process.pid == item.process.pid && row.kind != GhostKind::ProcessStarted &&
+                    item.kind != GhostKind::ProcessExited && age >= std::chrono::seconds(0) &&
+                    age < std::chrono::seconds(2) &&
+                    (!item.window.hwnd || !row.window.hwnd || item.window.hwnd == row.window.hwnd)) {
+                    if (item.kind == GhostKind::WindowShown) {
+                        row.window = item.window;
+                        row.kind = item.kind;
+                    }
+                    if (row.process.parent_name.empty()) row.process.parent_name = item.process.parent_name;
+                    if (row.process.exe_path.empty()) row.process.exe_path = item.process.exe_path;
+                    continue;
+                }
+            }
+            history_.push_back(std::move(item));
+        }
+    }
+    const auto& items = history_;
     RECT intro = R(18, 70, 402, 106, dpi_);
     const auto& strings = Texts();
     Text(dc, items.empty() ? strings.ghost_waiting : strings.ghost_question, intro, kMuted);
     int y = 108;
-    const std::size_t count = std::min<std::size_t>(items.size(), 8);
-    for (std::size_t i = 0; i < count; ++i) {
+    const std::size_t count = items.size();
+    for (std::size_t i = offset_; i < count; ++i) {
         const auto& event = items[i];
         const bool expanded = event.sequence == expanded_event_;
         const int height = expanded ? 126 : 58;
@@ -308,7 +340,9 @@ void MainWindow::PaintGhost(HDC dc, const RECT& body) {
         if (expanded) {
             RECT extra{card.left + S(12, dpi_), card.top + S(53, dpi_), card.right - S(10, dpi_), card.top + S(86, dpi_)};
             std::wstring full = L"PID " + std::to_wstring(event.process.pid) + L"  ·  " + Elide(event.process.exe_path, 52);
-            if (!event.process.command_line.empty()) full += L"\n" + Elide(event.process.command_line, 62);
+            if (!event.process.parent_name.empty())
+                full += L"\n" + event.process.parent_name + L" (" + std::to_wstring(event.process.parent_pid) + L") → " + name;
+            else if (!event.window.title.empty()) full += L"\n" + event.window.title;
             Text(dc, full, extra, kMuted, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_END_ELLIPSIS);
             RECT reveal{card.left + S(12,dpi_), card.top + S(91,dpi_), card.left + S(178,dpi_), card.bottom - S(7,dpi_)};
             Fill(dc, reveal, RGB(231,234,239)); Text(dc, strings.open_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -392,14 +426,15 @@ void MainWindow::OnClick(POINT point) {
         if (Inside(tab, point)) { SwitchTo(static_cast<Tab>(i)); return; }
     }
     if (tab_ == Tab::Ghost) {
-        auto items = events_.Snapshot(); int y = 108; RECT client{}; GetClientRect(hwnd_, &client);
-        for (std::size_t i = 0; i < std::min<std::size_t>(items.size(), 8); ++i) {
+        const auto& items = history_; int y = 108; RECT client{}; GetClientRect(hwnd_, &client);
+        for (std::size_t i = offset_; i < items.size(); ++i) {
             const bool expanded = items[i].sequence == expanded_event_;
             const int h = expanded ? 126 : 58;
             if (S(y + h + 18, dpi_) > client.bottom) break;
             if (expanded && Inside(R(30,y+91,196,y+119,dpi_), point)) { RevealPath(items[i].process.exe_path); return; }
             if (expanded && Inside(R(206,y+91,390,y+119,dpi_), point)) { ShowMain(Tab::Focus); if (focus_ && !focus_->Active()) ToggleFocus(); return; }
-            if (Inside(R(18,y,402,y+h,dpi_), point)) { expanded_event_ = expanded ? 0 : items[i].sequence; InvalidateRect(hwnd_,nullptr,FALSE); return; }
+            if (Inside(R(18,y,402,y+h,dpi_), point)) { expanded_event_ = expanded ? 0 : items[i].sequence;
+            if (!expanded && S(y+144,dpi_) > client.bottom) offset_ = i; InvalidateRect(hwnd_,nullptr,FALSE); return; }
             y += h + 8;
         }
     } else if (tab_ == Tab::Unlock) {

@@ -91,6 +91,8 @@ private:
     std::wstring unlock_error_;
     std::vector<LockOwner> lock_owners_;
     int selected_owner_{-1};
+    std::vector<GhostEvent> history_;
+    std::size_t offset_{};
     std::uint64_t expanded_event_{};
     FocusSnapshot focus_snapshot_{};
     std::mutex pending_focus_mutex_;
