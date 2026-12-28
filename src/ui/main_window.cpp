@@ -249,6 +249,21 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
     }
     switch (message) {
         case WM_SETTINGCHANGE: ApplyTheme(hwnd_); return 0;
+        case WM_CONTEXTMENU:
+            if (tab_ == Tab::Ghost) {
+                auto menu = CreatePopupMenu();
+                bool en = language_ == Language::English;
+                AppendMenuW(menu, MF_STRING,1,en ? L"Latest" : L"回到最新");
+                AppendMenuW(menu, MF_STRING,2,en ? L"Clear history" : L"清空历史");
+                POINT pt{};
+                GetCursorPos(&pt);
+                int cmd = TrackPopupMenu(menu, TPM_RETURNCMD,pt.x,pt.y,0,hwnd_,nullptr);
+                DestroyMenu(menu);
+                if (cmd == 2) events_.Clear();
+                if (cmd) { expanded_event_ = offset_ = 0; InvalidateRect(hwnd_,nullptr,FALSE); }
+                return 0;
+            }
+            break;
         case WM_MOUSEWHEEL:
             if (tab_ == Tab::Ghost && !history_.empty()) {
                 expanded_event_ = 0;
@@ -259,7 +274,22 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             }
             return 0;
         case WM_PAINT: {
-            PAINTSTRUCT paint{}; HDC dc = BeginPaint(hwnd_, &paint); Paint(dc); EndPaint(hwnd_, &paint); return 0;
+            PAINTSTRUCT paint{};
+            HDC dc = BeginPaint(hwnd_, &paint);
+            RECT rc{};
+            GetClientRect(hwnd_, &rc);
+            auto buffer = CreateCompatibleDC(dc);
+            auto bitmap = CreateCompatibleBitmap(dc,rc.right,rc.bottom);
+            auto previous = buffer && bitmap ? SelectObject(buffer,bitmap) : nullptr;
+            if (previous) {
+                Paint(buffer);
+                BitBlt(dc,0,0,rc.right,rc.bottom,buffer,0,0,SRCCOPY);
+                SelectObject(buffer,previous);
+            } else Paint(dc);
+            if (bitmap) DeleteObject(bitmap);
+            if (buffer) DeleteDC(buffer);
+            EndPaint(hwnd_, &paint);
+            return 0;
         }
         case WM_ERASEBKGND: return 1;
         case WM_LBUTTONUP: OnClick({GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)}); return 0;
@@ -292,7 +322,7 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             DragFinish(drop); return 0;
         }
         case kGhostChanged:
-            if (tab_ == Tab::Ghost) InvalidateRect(hwnd_, nullptr, FALSE); return 0;
+            if (tab_ == Tab::Ghost && !offset_ && !expanded_event_ && IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE); return 0;
         case kFocusChanged: {
             if (!focus_ || !focus_->Active()) return 0;
             {
@@ -407,13 +437,15 @@ void MainWindow::PaintGhost(HDC dc, const RECT& body) {
     const auto& items = history_;
     RECT intro = R(18, 70, 402, 106, dpi_);
     const auto& strings = Texts();
-    Text(dc, items.empty() ? strings.ghost_waiting : strings.ghost_question, intro, kMuted);
+    Text(dc, offset_ || expanded_event_ ? (language_ == Language::English ?
+        L"History paused   ·   Right-click for latest" : L"已暂停刷新   ·   右键回到最新") :
+        (items.empty() ? strings.ghost_waiting : strings.ghost_question), intro, kMuted);
     int y = 108;
     const std::size_t count = items.size();
     for (std::size_t i = offset_; i < count; ++i) {
         const auto& event = items[i];
         const bool expanded = event.sequence == expanded_event_;
-        const int height = expanded ? 126 : 58;
+        const int height = expanded ? 138 : 58;
         if (S(y + height + 18, dpi_) > body.bottom) break;
         RECT card = R(18, y, 402, y + height, dpi_); Fill(dc, card, kSurface); Frame(dc, card, kBorder);
         HICON icon = icons_.Get(event.process.exe_path);
@@ -429,15 +461,15 @@ void MainWindow::PaintGhost(HDC dc, const RECT& body) {
         RECT detail{card.left + S(12, dpi_), card.top + S(28, dpi_), card.right - S(10, dpi_), card.top + S(51, dpi_)};
         Text(dc, summary, detail, kMuted);
         if (expanded) {
-            RECT extra{card.left + S(12, dpi_), card.top + S(53, dpi_), card.right - S(10, dpi_), card.top + S(86, dpi_)};
+            RECT extra{card.left + S(12, dpi_), card.top + S(53, dpi_), card.right - S(10, dpi_), card.top + S(99, dpi_)};
             std::wstring full = L"PID " + std::to_wstring(event.process.pid) + L"  ·  " + Elide(event.process.exe_path, 52);
             if (!event.process.parent_name.empty())
                 full += L"\n" + event.process.parent_name + L" (" + std::to_wstring(event.process.parent_pid) + L") → " + name;
             else if (!event.window.title.empty()) full += L"\n" + event.window.title;
-            Text(dc, full, extra, kMuted, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_END_ELLIPSIS);
-            RECT reveal{card.left + S(12,dpi_), card.top + S(91,dpi_), card.left + S(178,dpi_), card.bottom - S(7,dpi_)};
+            Text(dc, full, extra, kMuted, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
+            RECT reveal{card.left + S(12,dpi_), card.top + S(103,dpi_), card.left + S(178,dpi_), card.bottom - S(7,dpi_)};
             Fill(dc, reveal, soft); Text(dc, strings.open_location, reveal, kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-            RECT inspect{card.left + S(188,dpi_), card.top + S(91,dpi_), card.right - S(12,dpi_), card.bottom - S(7,dpi_)};
+            RECT inspect{card.left + S(188,dpi_), card.top + S(103,dpi_), card.right - S(12,dpi_), card.bottom - S(7,dpi_)};
             Fill(dc, inspect, tint); Text(dc, strings.enter_focus, inspect, kAccent, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
         y += height + 8;
@@ -523,12 +555,12 @@ void MainWindow::OnClick(POINT point) {
         const auto& items = history_; int y = 108; RECT client{}; GetClientRect(hwnd_, &client);
         for (std::size_t i = offset_; i < items.size(); ++i) {
             const bool expanded = items[i].sequence == expanded_event_;
-            const int h = expanded ? 126 : 58;
+            const int h = expanded ? 138 : 58;
             if (S(y + h + 18, dpi_) > client.bottom) break;
-            if (expanded && Inside(R(30,y+91,196,y+119,dpi_), point)) { RevealPath(items[i].process.exe_path); return; }
-            if (expanded && Inside(R(206,y+91,390,y+119,dpi_), point)) { ShowMain(Tab::Focus); if (focus_ && !focus_->Active()) ToggleFocus(); return; }
+            if (expanded && Inside(R(30,y+103,196,y+131,dpi_), point)) { RevealPath(items[i].process.exe_path); return; }
+            if (expanded && Inside(R(206,y+103,390,y+131,dpi_), point)) { ShowMain(Tab::Focus); if (focus_ && !focus_->Active()) ToggleFocus(); return; }
             if (Inside(R(18,y,402,y+h,dpi_), point)) { expanded_event_ = expanded ? 0 : items[i].sequence;
-            if (!expanded && S(y+144,dpi_) > client.bottom) offset_ = i; InvalidateRect(hwnd_,nullptr,FALSE); return; }
+            if (!expanded && S(y+156,dpi_) > client.bottom) offset_ = i; InvalidateRect(hwnd_,nullptr,FALSE); return; }
             y += h + 8;
         }
     } else if (tab_ == Tab::Unlock) {
@@ -543,10 +575,12 @@ void MainWindow::OnClick(POINT point) {
     else if (has_focus_snapshot_ && Inside(R(18,492,402,526,dpi_), point)) RevealPath(focus_snapshot_.process.exe_path);
 }
 
-void MainWindow::SwitchTo(Tab tab) { tab_ = tab; InvalidateRect(hwnd_, nullptr, FALSE); }
+void MainWindow::SwitchTo(Tab tab) {
+    if (tab != Tab::Focus && focus_ && focus_->Active()) ToggleFocus();
+    tab_ = tab; InvalidateRect(hwnd_, nullptr, FALSE); }
 
 void MainWindow::ShowMain(Tab tab) {
-    tab_ = tab; ShowWindow(hwnd_, SW_SHOW); SetForegroundWindow(hwnd_); InvalidateRect(hwnd_, nullptr, FALSE);
+    SwitchTo(tab); ShowWindow(hwnd_, SW_SHOW); SetForegroundWindow(hwnd_); InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
 void MainWindow::AddTrayIcon() {
@@ -737,7 +771,9 @@ void MainWindow::TerminateSelectedProcess() {
 void MainWindow::ToggleFocus() {
     if (!focus_) return;
     if (focus_->Active()) { focus_->Stop(); KillTimer(hwnd_, 7); overlay_.Hide(); }
-    else { focus_->Start(); SetTimer(hwnd_, 7, 50, nullptr); }
+    else { has_focus_snapshot_ = false;
+        { std::lock_guard lock(pending_focus_mutex_); pending_focus_.reset(); }
+        focus_->Start(); SetTimer(hwnd_, 7, 50, nullptr); }
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 

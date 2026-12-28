@@ -12,18 +12,22 @@
 
 `原生 Win32`　`单文件 EXE`　`离线运行`　`无账户`　`无遥测`　`中英双语`
 
-[![Release](https://img.shields.io/github/v/release/HaBaDEDE/Peek?style=flat-square)](https://github.com/HaBaDEDE/Peek/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/HaBaDEDE/Peek/total?style=flat-square)](https://github.com/HaBaDEDE/Peek/releases)
-[![License: MIT](https://img.shields.io/github/license/HaBaDEDE/Peek?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Harukafly/Peek?style=flat-square)](https://github.com/Harukafly/Peek/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Harukafly/Peek/total?style=flat-square)](https://github.com/Harukafly/Peek/releases)
+[![License: MIT](https://img.shields.io/github/license/Harukafly/Peek?style=flat-square)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows)
 
-**[官方网站 / Official website](https://habadede.github.io/Peek/)**
+**[官方网站 / Official website](https://harukafly.github.io/Peek/)**
 
 [简体中文](#readme-zh) · [English](#readme-en)
 
-**[下载最新版本](https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe) · [Download latest release](https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe)**
+**[下载最新版本](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe) · [Download latest release](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
-当前版本：`v0.1.0`
+**v1.0.0** · Windows x64 · 示例数据 / Sample data
+
+`winget install --id HaBaDEDE.Peek -e` · `choco install peek`
+
+软件源可能滞后，安装后重新打开终端输入 `peek`。 / Package feeds may lag. Run `peek` in a new terminal.
 
 </div>
 
@@ -40,6 +44,8 @@
 <a id="readme-zh"></a>
 
 ## 简体中文
+
+**1.0 新操作**　滚轮查看闪现历史，展开后暂停刷新，右键回到最新或清空。探查时按空格固定，Ctrl+C 复制摘要。深浅色跟随系统。托盘右键可切换 Ctrl+Alt 组合，或开启资源管理器文件菜单。移动或删除 EXE 前请先关闭该菜单。
 
 Peek 是一个轻量、快速的 Windows 系统观察工具。它不是任务管理器，也不试图取代 PowerToys；它只专注于三个日常中很难立刻回答的问题。
 
@@ -59,18 +65,18 @@ Peek 是一个轻量、快速的 Windows 系统观察工具。它不是任务管
 
 ## 下载和启动
 
-推荐从 [GitHub Releases](https://github.com/HaBaDEDE/Peek/releases/latest) 下载正式的 Windows x64 版本：
+推荐从 [GitHub Releases](https://github.com/Harukafly/Peek/releases/latest) 下载正式的 Windows x64 版本：
 
-**[直接下载 Peek.exe](https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe)**
+**[直接下载 Peek.exe](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
 也可以通过 Scoop 自托管 bucket 安装和更新：
 
 ```powershell
-scoop bucket add peek https://github.com/HaBaDEDE/Peek
+scoop bucket add peek https://github.com/Harukafly/Peek
 scoop install peek
 ```
 
-校验文件：[SHA256SUMS.txt](https://github.com/HaBaDEDE/Peek/releases/latest/download/SHA256SUMS.txt)
+校验文件：[SHA256SUMS.txt](https://github.com/Harukafly/Peek/releases/latest/download/SHA256SUMS.txt)
 
 仓库中的 [dist/Peek.exe](dist/Peek.exe) 与当前源码版本对应，也可以直接下载运行。
 
@@ -94,7 +100,7 @@ Ghost 在后台观察短生命周期的进程和顶层窗口事件。当命令�
 - 发生时间、程序名和 PID
 - 进程启动、退出以及窗口创建、显示、隐藏、销毁事件
 - 进程存活时间或窗口存在时间
-- EXE 路径和命令行
+- EXE 路径
 - 父进程、父进程路径
 - 窗口标题
 
@@ -102,7 +108,7 @@ Ghost 在后台观察短生命周期的进程和顶层窗口事件。当命令�
 
 1. 看到窗口一闪而过后，按 `Ctrl + Shift + G`。
 2. Peek 会打开 Ghost，并把最近发生的事件放在最前面。
-3. 点击记录可展开路径、命令行和父进程等详细信息。
+3. 点击记录可展开路径和父进程等详细信息。
 4. 可从记录中打开程序所在位置，或直接进入 Focus 探查模式。
 
 Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径和命令行可能来不及读取；如果 WMI 订阅被系统策略阻止，Peek 会自动切换到低开销的 250 ms 进程快照模式。
@@ -244,6 +250,8 @@ Peek 使用 [MIT License](LICENSE) 发布。你可以使用、复制、修改和
 
 ## English
 
+**New in 1.0** Scroll Ghost history and right-click to resume or clear. In Focus press Space to freeze and Ctrl+C to copy a summary. Colors follow Windows. Use the tray to switch to Ctrl+Alt or enable Explorer integration. Disable the menu before moving or removing the EXE.
+
 Peek is a small, fast Windows observation utility. It is not a task manager and does not try to replace PowerToys. It focuses on three questions that Windows often cannot answer immediately.
 
 | Feature | Question answered | When it helps |
@@ -262,18 +270,18 @@ Peek is a small, fast Windows observation utility. It is not a task manager and 
 
 ## Download and start
 
-Download the official Windows x64 build from [GitHub Releases](https://github.com/HaBaDEDE/Peek/releases/latest):
+Download the official Windows x64 build from [GitHub Releases](https://github.com/Harukafly/Peek/releases/latest):
 
-**[Download Peek.exe](https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe)**
+**[Download Peek.exe](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
 You can also install and update Peek through its self-hosted Scoop bucket:
 
 ```powershell
-scoop bucket add peek https://github.com/HaBaDEDE/Peek
+scoop bucket add peek https://github.com/Harukafly/Peek
 scoop install peek
 ```
 
-Checksum file: [SHA256SUMS.txt](https://github.com/HaBaDEDE/Peek/releases/latest/download/SHA256SUMS.txt)
+Checksum file: [SHA256SUMS.txt](https://github.com/Harukafly/Peek/releases/latest/download/SHA256SUMS.txt)
 
 The repository copy at [dist/Peek.exe](dist/Peek.exe) also corresponds to the current source revision.
 
@@ -297,7 +305,7 @@ Records include as much of the following as Windows makes available:
 - Time, executable name, and PID
 - Process start/exit and window create/show/hide/destroy events
 - Process lifetime or window lifetime
-- Executable path and command line
+- Executable path
 - Parent process and parent executable path
 - Window title
 

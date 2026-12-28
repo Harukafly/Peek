@@ -63,6 +63,14 @@ int RunSelfTest(const std::wstring& requested_report_path) {
         correlated->process.command_line == start.process.command_line, L"Expected a 137 ms merged lifecycle."});
     store.Clear();
 
+    EventStore limited(2);
+    for (DWORD pid : {1u,2u,3u}) {
+        start.process.pid = pid;
+        limited.Add(start);
+    }
+    limited.Clear();
+    checks.push_back({L"Clear Ghost history", limited.Snapshot().empty() && !limited.Latest(), L"Expected empty history."});
+
     // Real WMI process trace test with a deliberately short child process.
     GhostMonitor ghost(store, resolver, {});
     std::wstring ghost_error;

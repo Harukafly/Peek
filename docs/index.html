@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d1b2f">
   <meta name="description" content="Peek is a tiny native Windows utility that identifies transient processes, file locks, and UI elements.">
-  <link rel="canonical" href="https://habadede.github.io/Peek/">
+  <link rel="canonical" href="https://harukafly.github.io/Peek/">
   <meta property="og:title" content="Peek — Three answers. One tiny Windows tool.">
   <meta property="og:description" content="Ghost · Unlock · Focus. Native Win32, offline, portable, bilingual.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Peek">
   <meta property="og:locale" content="en_US">
-  <meta property="og:url" content="https://habadede.github.io/Peek/">
-  <meta property="og:image" content="https://habadede.github.io/Peek/images/social-preview.png">
+  <meta property="og:url" content="https://harukafly.github.io/Peek/">
+  <meta property="og:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="Peek — Ghost, Unlock, and Focus in one tiny native Windows utility">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Peek — Three answers. One tiny Windows tool.">
   <meta name="twitter:description" content="Ghost · Unlock · Focus. Native Win32, offline, portable, bilingual.">
-  <meta name="twitter:image" content="https://habadede.github.io/Peek/images/social-preview.png">
+  <meta name="twitter:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
   <meta name="twitter:image:alt" content="Peek — Ghost, Unlock, and Focus in one tiny native Windows utility">
   <title>Peek — Tiny native Windows utility</title>
   <link rel="icon" href="images/peek-icon.png">
@@ -31,13 +31,13 @@
       "name": "Peek",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.1.0",
+      "softwareVersion": "1.0.0",
       "isAccessibleForFree": true,
       "license": "https://opensource.org/license/mit",
-      "url": "https://habadede.github.io/Peek/",
-      "image": "https://habadede.github.io/Peek/images/social-preview.png",
-      "downloadUrl": "https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe",
-      "codeRepository": "https://github.com/HaBaDEDE/Peek"
+      "url": "https://harukafly.github.io/Peek/",
+      "image": "https://harukafly.github.io/Peek/images/social-preview.png",
+      "downloadUrl": "https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe",
+      "codeRepository": "https://github.com/Harukafly/Peek"
     }
   </script>
 </head>
@@ -50,7 +50,7 @@
     <nav aria-label="Primary navigation">
       <a href="#features" data-en="Features" data-zh="功能">Features</a>
       <a href="#privacy" data-en="Privacy" data-zh="隐私">Privacy</a>
-      <a href="https://github.com/HaBaDEDE/Peek" data-en="Source" data-zh="源代码">Source</a>
+      <a href="https://github.com/Harukafly/Peek" data-en="Source" data-zh="源代码">Source</a>
       <button class="language" id="language" type="button" aria-label="Switch language">中文</button>
     </nav>
   </header>
@@ -62,8 +62,8 @@
         <h1 data-en="Three answers. One tiny Windows tool." data-zh="三个问题，一个极小的 Windows 工具。">Three answers. One tiny Windows tool.</h1>
         <p class="lead" data-en="Find what flashed past, who locked a file, and which Windows UI is under the pointer." data-zh="找出刚才一闪而过的程序、占用文件的进程，以及鼠标下方的 Windows 控件。">Find what flashed past, who locked a file, and which Windows UI is under the pointer.</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe" data-en="Download Peek.exe" data-zh="下载 Peek.exe">Download Peek.exe</a>
-          <a class="button secondary" href="https://github.com/HaBaDEDE/Peek/releases/latest" data-en="Release notes" data-zh="版本说明">Release notes</a>
+          <a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe" data-en="Download Peek.exe" data-zh="下载 Peek.exe">Download Peek.exe</a>
+          <a class="button secondary" href="https://github.com/Harukafly/Peek/releases/latest" data-en="Release notes" data-zh="版本说明">Release notes</a>
         </div>
         <a class="product-hunt-badge" href="https://www.producthunt.com/products/peek-22?launch=peek-1088" aria-label="See Peek on Product Hunt">
           <span class="product-hunt-mark" aria-hidden="true">P</span>
@@ -85,9 +85,8 @@
         <p class="section-label" data-en="REAL WORKFLOW" data-zh="真实使用流程">REAL WORKFLOW</p>
         <h2 id="demo-title" data-en="The answer is one hotkey away." data-zh="按一次快捷键，马上得到答案。">The answer is one hotkey away.</h2>
       </div>
-      <video controls muted loop playsinline preload="metadata" poster="images/peek-demo-ghost-hd.png">
-        <source src="media/peek-ghost-demo.mp4" type="video/mp4">
-      </video>
+      <img src="images/peek-demo-hd.gif" loading="lazy" style="width:100%;height:auto" alt="Peek 1.0 · Sample data">
+      <p data-en="Sample data · Follows Windows theme. Switch to Ctrl+Alt in the tray." data-zh="示例数据 · 外观跟随系统。可在托盘切换到 Ctrl+Alt 快捷键。">Sample data · Follows Windows theme. Switch to Ctrl+Alt in the tray.</p>
     </section>
 
     <section id="features" class="features" aria-labelledby="features-title">
@@ -101,7 +100,7 @@
           <span class="number">01</span>
           <h3>Ghost</h3>
           <p class="question" data-en="What just flashed past?" data-zh="刚才闪过去的是什么？">What just flashed past?</p>
-          <p data-en="Keeps the latest short-lived process and top-level window events in memory, including lifetime, path, command line, and parent process when Windows makes them available." data-zh="在内存中保留最近的短生命周期进程与顶层窗口事件，并尽量显示存活时间、路径、命令行和父进程。">Keeps the latest short-lived process and top-level window events in memory, including lifetime, path, command line, and parent process when Windows makes them available.</p>
+          <p data-en="Scroll through recent activity. Expand a card to see its parent process. Right-click to resume." data-zh="滚轮浏览最近事件，展开查看父进程，右键回到最新。">Scroll through recent activity. Expand a card to see its parent process. Right-click to resume.</p>
           <kbd>Ctrl + Shift + G</kbd>
         </div>
         <img src="images/peek-demo-ghost-hd.png" alt="Ghost feature">
@@ -111,6 +110,7 @@
         <div class="feature-copy">
           <span class="number">02</span>
           <h3>Unlock</h3>
+          <p data-en="Enable the Explorer file menu from the tray." data-zh="在托盘开启文件右键菜单。">Enable the Explorer file menu from the tray.</p>
           <p class="question" data-en="Who is using this file?" data-zh="谁正在占用这个文件？">Who is using this file?</p>
           <p data-en="Drop a file or choose one. Peek uses Windows Restart Manager to identify likely owners and lets you reveal the executable or end the process after confirmation." data-zh="拖入或选择一个文件。Peek 使用 Windows Restart Manager 查找可能的占用进程，并可定位程序或在确认后结束进程。">Drop a file or choose one. Peek uses Windows Restart Manager to identify likely owners and lets you reveal the executable or end the process after confirmation.</p>
         </div>
@@ -121,6 +121,7 @@
         <div class="feature-copy">
           <span class="number">03</span>
           <h3>Focus</h3>
+          <kbd>Space</kbd> <kbd>Ctrl+C</kbd>
           <p class="question" data-en="What Windows UI is under the pointer?" data-zh="鼠标下面的 Windows UI 是什么？">What Windows UI is under the pointer?</p>
           <p data-en="Highlight a window or control and read its HWND, process, class, title, rectangle, and available UI Automation properties." data-zh="高亮窗口或控件，并读取 HWND、所属进程、窗口类、标题、区域及可用的 UI Automation 属性。">Highlight a window or control and read its HWND, process, class, title, rectangle, and available UI Automation properties.</p>
           <kbd>Ctrl + Shift + F</kbd>
@@ -148,7 +149,7 @@
         <h2 data-en="Keep the answer one action away." data-zh="让答案始终只差一次操作。">Keep the answer one action away.</h2>
         <p data-en="Download the portable Windows x64 release." data-zh="下载免安装的 Windows x64 版本。">Download the portable Windows x64 release.</p>
       </div>
-      <a class="button primary" href="https://github.com/HaBaDEDE/Peek/releases/latest/download/Peek.exe" data-en="Download" data-zh="下载">Download</a>
+      <a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe" data-en="Download" data-zh="下载">Download</a>
     </section>
   </main>
 

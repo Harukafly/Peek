@@ -11,6 +11,13 @@ void EventStore::Add(GhostEvent event) {
     event.sequence = next_sequence_++;
 
     if (event.kind == GhostKind::ProcessStarted) {
+        // Lost exit notifications must not retain command lines indefinitely.
+        if (starts_.size() >= capacity_) {
+            auto oldest = std::min_element(starts_.begin(), starts_.end(), [](const auto& a, const auto& b) {
+                return a.second.timestamp < b.second.timestamp;
+            });
+            starts_.erase(oldest);
+        }
         starts_[event.process.pid] = StoredStart{event.timestamp, event.process};
     } else if (event.kind == GhostKind::ProcessExited) {
         const auto found = starts_.find(event.process.pid);

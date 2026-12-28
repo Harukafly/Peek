@@ -42,7 +42,7 @@ def make_overview() -> None:
     draw = ImageDraw.Draw(canvas)
     draw.text((width // 2, 44), "Three questions. One tiny Windows tool.",
               font=font(42, True), fill=(15, 32, 62), anchor="ma")
-    draw.text((width // 2, 101), "Ghost  ·  Unlock  ·  Focus",
+    draw.text((width // 2, 101), "Peek 1.0  ·  Sample data",
               font=font(25), fill=(66, 91, 128), anchor="ma")
 
     cards = [
@@ -67,8 +67,8 @@ def make_demo_gif() -> None:
     width, height = 1440, 900
     features = [
         ("peek-demo-ghost-hd.png", "Ghost", "What just flashed past?", "Ctrl + Shift + G"),
-        ("peek-demo-unlock-hd.png", "Unlock", "Who is using this file?", "Drop a file or choose one"),
-        ("peek-demo-focus-hd.png", "Focus", "What's under the pointer?", "Ctrl + Shift + F"),
+        ("peek-demo-unlock-hd.png", "Unlock", "Who is using this file?", "Drop or right-click a file"),
+        ("peek-demo-focus-hd.png", "Focus", "What's under the pointer?", "Space to freeze · Ctrl+C to copy"),
     ]
     icon = load("peek-icon.png").resize((99, 99), Image.Resampling.LANCZOS)
     stills: list[Image.Image] = []
@@ -102,7 +102,7 @@ def make_demo_gif() -> None:
             draw.text((tab_x + 74, tab_y + 26), tab_title, font=font(23, active),
                       fill=(255, 255, 255) if active else (130, 148, 174), anchor="mm")
 
-        draw.text((72, 825), "Native Win32   |   Offline   |   Single EXE",
+        draw.text((72, 825), "Peek 1.0   ·   Sample data   ·   Offline",
                   font=font(24), fill=(130, 148, 174))
         # Preserve the 634 x 857 physical-pixel capture at exactly 1:1.
         paste_window(frame, load(screenshot_name), (768, 21, 634, 857))
@@ -168,7 +168,7 @@ def make_social_preview(_background_path: Path | None) -> None:
 
     draw.text((402, 38), "Three questions. One window.",
               font=font(34, True), fill=(24, 35, 52))
-    draw.text((402, 81), "Native Win32 utility for Windows 10 and 11.",
+    draw.text((402, 81), "Peek 1.0   ·   Windows 10 / 11   ·   Sample data",
               font=font(18), fill=(88, 101, 120))
 
     cards = [
@@ -201,6 +201,12 @@ def make_social_preview(_background_path: Path | None) -> None:
 
 
 def main() -> None:
+    for i, name in enumerate(("ghost", "unlock", "focus")):
+        source = ROOT / "build" / f"sample{i}.raw"
+        if source.exists():
+            capture = Image.frombytes("RGB", (630,810), source.read_bytes(), "raw", "BGRX")
+            for target in (f"peek-{name}-en.png", f"peek-demo-{name}-hd.png"):
+                capture.save(IMAGES / target)
     parser = ArgumentParser()
     parser.add_argument("--background", type=Path)
     parser.add_argument("--only", choices=("all", "demo"), default="all")
