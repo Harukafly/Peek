@@ -31,3 +31,12 @@ jobs:
       - name: Run single-instance regression tests
         shell: pwsh
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-single-instance.ps1 -Exe ./build/release/bin/Release/Peek.exe
+
+      - name: Build and test unlock query shutdown
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          cmake --build build/release --config Release --target PeekUnlockQueryTest --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./build/release/bin/Release/PeekUnlockQueryTest.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -8,6 +8,8 @@
 #include "ui/main_window.h"
 #include "unlock/unlock_service.h"
 
+#include <memory>
+
 namespace peek {
 
 class App {
@@ -17,9 +19,9 @@ public:
 
 private:
     EventStore events_{100};
-    ProcessResolver resolver_;
+    std::shared_ptr<ProcessResolver> resolver_{std::make_shared<ProcessResolver>()};
     IconCache icons_{64};
-    UnlockService unlock_;
+    std::shared_ptr<UnlockService> unlock_;
     MainWindow window_;
     GhostMonitor ghost_;
     FocusInspector focus_;

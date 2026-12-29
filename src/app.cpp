@@ -6,11 +6,12 @@
 namespace peek {
 
 App::App()
-    : unlock_(resolver_),
-      window_(events_, unlock_, icons_),
-      ghost_(events_, resolver_, [this] { window_.NotifyGhost(); }),
-      focus_(resolver_, [this](FocusSnapshot snapshot) { window_.DeliverFocus(std::move(snapshot)); }) {
+    : unlock_(std::make_shared<UnlockService>(*resolver_)),
+      window_(events_, *unlock_, icons_),
+      ghost_(events_, *resolver_, [this] { window_.NotifyGhost(); }),
+      focus_(*resolver_, [this](FocusSnapshot snapshot) { window_.DeliverFocus(std::move(snapshot)); }) {
     window_.SetFocusInspector(&focus_);
+    window_.SetQueryOwners(unlock_, resolver_);
 }
 
 int App::Run(HINSTANCE instance, int show_command) {

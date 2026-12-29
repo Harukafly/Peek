@@ -140,6 +140,7 @@ MainWindow::MainWindow(EventStore& events, UnlockService& unlock, IconCache& ico
     : events_(events), unlock_(unlock), icons_(icons) {}
 
 MainWindow::~MainWindow() {
+    query_.Abandon();
     RemoveTrayIcon();
     if (font_) DeleteObject(font_);
     if (font_bold_) DeleteObject(font_bold_);
@@ -335,15 +336,16 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             if (wparam == VK_ESCAPE && focus_ && focus_->Active()) { focus_->Stop(); KillTimer(hwnd_, 7); overlay_.Hide(); InvalidateRect(hwnd_, nullptr, FALSE); }
             return 0;
         case WM_TIMER:
-            if (wparam == 8 && query_.valid() &&
-                query_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-                KillTimer(hwnd_, 8);
-                auto result = query_.get();
-                if (result.path != unlock_path_) BeginQuery();
-                else {
-                    lock_owners_ = std::move(result.owners);
-                    unlock_error_ = std::move(result.error);
-                    InvalidateRect(hwnd_, nullptr, FALSE);
+            if (wparam == 8) {
+                UnlockQueryResult result;
+                if (query_.TryTake(result)) {
+                    KillTimer(hwnd_, 8);
+                    if (result.path != unlock_path_) BeginQuery();
+                    else {
+                        lock_owners_ = std::move(result.owners);
+                        unlock_error_ = std::move(result.error);
+                        InvalidateRect(hwnd_, nullptr, FALSE);
+                    }
                 }
             }
             if (wparam == 7 && focus_ && focus_->Active() && (GetAsyncKeyState(VK_ESCAPE) & 1)) {
@@ -522,7 +524,7 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
     Text(dc, unlock_path_.empty() ? strings.drop_file : Elide(unlock_path_, 54), drop, unlock_path_.empty() ? kMuted : kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     RECT choose = R(18, 178, 132, 212, dpi_); Fill(dc, choose, kAccent); SelectObject(dc, font_bold_); Text(dc, strings.choose_file, choose, kBackground, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, font_);
-    if (query_.valid()) {
+    if (query_.Busy()) {
         RECT busy = R(144, 178, 402, 212, dpi_);
         Text(dc, language_ == Language::English ? L"Checking…" : L"正在查询…", busy, kMuted);
     }
@@ -790,16 +792,46 @@ void MainWindow::QueryUnlock(const std::wstring& path) {
     SwitchTo(Tab::Unlock);
     owner_offset_ = 0; unlock_path_ = path; unlock_error_.clear(); selected_owner_ = -1;
     lock_owners_.clear();
-    if (!query_.valid()) BeginQuery();
+    if (!query_.Busy()) BeginQuery();
     ShowMain(Tab::Unlock);
 }
 
+void MainWindow::SetQueryOwners(std::shared_ptr<UnlockService> unlock, std::shared_ptr<ProcessResolver> resolver) {
+    unlock_owner_ = std::move(unlock);
+    resolver_owner_ = std::move(resolver);
+}
+
+#ifdef PEEK_QUERY_TEST
+void MainWindow::SetUnlockQueryFunction(UnlockQuery::Function function) {
+    query_function_ = std::move(function);
+}
+#endif
+
 void MainWindow::BeginQuery() {
-    query_ = std::async(std::launch::async, [&service = unlock_, path = unlock_path_] {
-        QueryResult result{path};
-        result.owners = service.Query(path, result.error);
-        return result;
-    });
+    UnlockQuery::Function function;
+#ifdef PEEK_QUERY_TEST
+    function = query_function_;
+#endif
+    if (!function) {
+        auto unlock = unlock_owner_;
+        auto resolver = resolver_owner_;
+        function = [unlock, resolver](const std::wstring& path) {
+            UnlockQueryResult result;
+            result.path = path;
+            if (!unlock || !resolver) {
+                result.error = L"Lock query failed.";
+                return result;
+            }
+            (void)resolver;
+            result.owners = unlock->Query(path, result.error);
+            return result;
+        };
+    }
+    if (!query_.Start(unlock_path_, std::move(function))) {
+        unlock_error_ = L"Lock query failed.";
+        if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+        return;
+    }
     SetTimer(hwnd_, 8, 50, nullptr);
 }
 
@@ -864,6 +896,7 @@ std::wstring MainWindow::LocalizeUnlockError(const std::wstring& error) const {
     if (error.starts_with(L"The file could not be registered:")) return L"无法登记该文件：" + suffix(L"The file could not be registered:");
     if (error.starts_with(L"Lock query failed:")) return L"查询占用进程失败：" + suffix(L"Lock query failed:");
     if (error == L"Choose or drop a file first.") return L"请先选择或拖入文件。";
+    if (error == L"Lock query failed.") return L"查询占用进程失败。";
     return error;
 }
 
