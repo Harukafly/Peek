@@ -33,6 +33,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path artifact | Out-Null
           Copy-Item build/release/bin/Release/Peek.exe artifact/Peek.exe
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            # Publish exactly the staged bytes referenced by both package managers.
+            ./scripts/check-release.ps1 -Directory dist -CheckFeeds
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/ci-smoke.ps1 -Exe dist/Peek.exe
+            if ($LASTEXITCODE) { throw 'Staged executable failed smoke tests' }
+            Copy-Item dist/Peek.exe artifact/Peek.exe -Force
+          }
           $hash = (Get-FileHash artifact/Peek.exe -Algorithm SHA256).Hash
           "$hash  Peek.exe" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
           ./scripts/check-release.ps1 -Directory artifact
@@ -68,14 +75,10 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Existing release preserved."
           } else {
-            gh release create "${{ github.ref_name }}" artifact/Peek.exe artifact/SHA256SUMS.txt --generate-notes --title "${{ github.ref_name }}"
+            gh release create "$env:GITHUB_REF_NAME" artifact/Peek.exe artifact/SHA256SUMS.txt --notes-file "releases/$env:GITHUB_REF_NAME.md" --title "Peek $($env:GITHUB_REF_NAME.Substring(1))"
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release download "${{ github.ref_name }}" -p Peek.exe -p SHA256SUMS.txt -D published
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/check-release.ps1 -Directory published
-          try {
-            ./scripts/check-release.ps1 -Directory published -CheckFeeds
-          } catch {
-            Write-Host "::warning::Release published. Sync Scoop and WinGet with the downloaded asset: $_"
-          }
+          ./scripts/check-release.ps1 -Directory published -CheckFeeds
