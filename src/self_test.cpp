@@ -1,6 +1,7 @@
 #include "self_test.h"
 
 #include "core/event_store.h"
+#include "core/privilege_helper.h"
 #include "core/process_resolver.h"
 #include "focus/focus_inspector.h"
 #include "ghost/ghost_monitor.h"
@@ -173,6 +174,57 @@ int RunSelfTest(const std::wstring& requested_report_path) {
                       focus_detail.empty() ? L"Expected HWND/process data and a UI Automation control type for a native button."
                                            : focus_detail});
     if (host) DestroyWindow(host);
+
+    // Terminate must fail closed without identity, and may end only this test's suspended child.
+    wchar_t module[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, module, static_cast<DWORD>(std::size(module)));
+    std::wstring command = L"\"" + std::wstring(module) + L"\"";
+    STARTUPINFOW terminate_startup{}; terminate_startup.cb = sizeof(terminate_startup);
+    PROCESS_INFORMATION child{};
+    std::wstring terminate_detail;
+    bool terminate_ok = false;
+    if (!module[0] || !CreateProcessW(module, command.data(), nullptr, nullptr, FALSE,
+                                      CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr,
+                                      &terminate_startup, &child)) {
+        terminate_detail = L"CreateProcess failed: " + std::to_wstring(GetLastError());
+    } else {
+        FILETIME actual{}, exit_time{}, kernel{}, user{};
+        const bool timed = GetProcessTimes(child.hProcess, &actual, &exit_time, &kernel, &user) != FALSE;
+        auto still_alive = [&] {
+            DWORD code = 0;
+            return GetExitCodeProcess(child.hProcess, &code) && code == STILL_ACTIVE;
+        };
+        std::wstring error;
+        const bool null_refused = !PrivilegeHelper::Terminate(child.dwProcessId, nullptr, error) &&
+            error == L"Refusing to terminate a process whose start time is unknown." && still_alive();
+        FILETIME zero{};
+        error.clear();
+        const bool zero_refused = !PrivilegeHelper::Terminate(child.dwProcessId, &zero, error) &&
+            error == L"Refusing to terminate a process whose start time is unknown." && still_alive();
+        FILETIME wrong = actual;
+        wrong.dwLowDateTime ^= 1u;
+        error.clear();
+        const bool wrong_refused = timed && !PrivilegeHelper::Terminate(child.dwProcessId, &wrong, error) &&
+            error == L"The original process has already exited; its PID may have been reused." && still_alive();
+        error.clear();
+        const bool correct_ended = timed && PrivilegeHelper::Terminate(child.dwProcessId, &actual, error) &&
+            WaitForSingleObject(child.hProcess, 5000) == WAIT_OBJECT_0;
+        terminate_ok = null_refused && zero_refused && wrong_refused && correct_ended;
+        if (!terminate_ok) {
+            terminate_detail = L"null=" + std::to_wstring(null_refused) + L" zero=" + std::to_wstring(zero_refused) +
+                L" wrong=" + std::to_wstring(wrong_refused) + L" correct=" + std::to_wstring(correct_ended) +
+                (error.empty() ? L"" : L" error=" + error);
+        }
+        if (still_alive()) {
+            TerminateProcess(child.hProcess, 1);
+            WaitForSingleObject(child.hProcess, 5000);
+        }
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+    }
+    checks.push_back({L"Terminate identity check", terminate_ok,
+                      terminate_detail.empty() ? L"Expected null, zero, and mismatched start times to leave the suspended child alive, and the recorded start time to end only that child."
+                                               : terminate_detail});
 
     bool all_passed = true;
     std::wstring report = L"Peek self-test\r\n==============\r\n";

@@ -29,19 +29,26 @@ bool PrivilegeHelper::Terminate(DWORD pid, const FILETIME* expected_start_time, 
         error = L"Refusing to terminate this process.";
         return false;
     }
+    if (!expected_start_time || (!expected_start_time->dwLowDateTime && !expected_start_time->dwHighDateTime)) {
+        error = L"Refusing to terminate a process whose start time is unknown.";
+        return false;
+    }
     HANDLE process = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) {
         error = Win32Error(GetLastError());
         return false;
     }
-    if (expected_start_time && (expected_start_time->dwLowDateTime || expected_start_time->dwHighDateTime)) {
-        FILETIME current_start{}, exit{}, kernel{}, user{};
-        if (!GetProcessTimes(process, &current_start, &exit, &kernel, &user) ||
-            CompareFileTime(&current_start, expected_start_time) != 0) {
-            CloseHandle(process);
-            error = L"The original process has already exited; its PID may have been reused.";
-            return false;
-        }
+    FILETIME current_start{}, exit{}, kernel{}, user{};
+    if (!GetProcessTimes(process, &current_start, &exit, &kernel, &user)) {
+        const DWORD code = GetLastError();
+        CloseHandle(process);
+        error = L"Could not read the process start time: " + Win32Error(code);
+        return false;
+    }
+    if (CompareFileTime(&current_start, expected_start_time) != 0) {
+        CloseHandle(process);
+        error = L"The original process has already exited; its PID may have been reused.";
+        return false;
     }
     const bool ok = TerminateProcess(process, 1) != FALSE;
     if (!ok) error = Win32Error(GetLastError());
