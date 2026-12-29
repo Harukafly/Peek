@@ -59,6 +59,7 @@ h1, h2, h3 { margin-top: 0; line-height: 1.13; letter-spacing: -.025em; }
 h1 { max-width: 650px; margin-bottom: 23px; font-size: clamp(48px, 5.1vw, 74px); font-weight: 690; }
 .lead { max-width: 590px; margin: 0 0 34px; color: var(--muted); font-size: 21px; line-height: 1.6; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.release-info { display: block; margin: 10px 0 4px; font-size: 14px; font-weight: 600; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border: 1px solid transparent; border-radius: 8px; text-decoration: none; font-size: 15px; font-weight: 650; }
 .primary { color: #fff; background: var(--blue); box-shadow: 0 8px 24px rgba(40, 105, 232, .2); }
 .primary:hover { background: var(--blue-dark); }

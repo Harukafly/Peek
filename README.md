@@ -81,6 +81,8 @@ scoop bucket add peek https://github.com/Harukafly/Peek
 scoop install peek
 ```
 
+安装后在 PowerShell 或 CMD 中输入 `peek` 启动。若已安装旧清单的 1.0.1，请先退出 Peek，再运行 `scoop update` 和 `scoop update peek --force`。
+
 校验文件：[SHA256SUMS.txt](https://github.com/Harukafly/Peek/releases/latest/download/SHA256SUMS.txt)
 
 仓库中的 [dist/Peek.exe](dist/Peek.exe) 与当前源码版本对应，也可以直接下载运行。
@@ -288,6 +290,8 @@ You can also install and update Peek through its self-hosted Scoop bucket:
 scoop bucket add peek https://github.com/Harukafly/Peek
 scoop install peek
 ```
+
+Run `peek` from PowerShell or CMD. If you installed 1.0.1 before the command was added, exit Peek, then run `scoop update` followed by `scoop update peek --force`.
 
 Checksum file: [SHA256SUMS.txt](https://github.com/Harukafly/Peek/releases/latest/download/SHA256SUMS.txt)
 
