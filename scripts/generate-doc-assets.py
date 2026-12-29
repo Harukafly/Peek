@@ -42,7 +42,7 @@ def make_overview() -> None:
     draw = ImageDraw.Draw(canvas)
     draw.text((width // 2, 44), "Three questions. One tiny Windows tool.",
               font=font(42, True), fill=(15, 32, 62), anchor="ma")
-    draw.text((width // 2, 101), "Peek 1.0  ·  Sample data",
+    draw.text((width // 2, 101), "Peek 1.0.0  ·  Sample data",
               font=font(25), fill=(66, 91, 128), anchor="ma")
 
     cards = [
@@ -85,6 +85,8 @@ def make_demo_gif() -> None:
                   font=font(27), fill=(157, 174, 199))
 
         draw.text((72, 324), title, font=font(57, True), fill=(96, 165, 250))
+        assert font(38).getlength(question) < 580
+        assert font(29, True).getlength(action) < 510
         draw.multiline_text((72, 410), question, font=font(38),
                             fill=(232, 238, 247), spacing=10)
         draw.rounded_rectangle((72, 558, 606, 642), radius=12,
@@ -102,10 +104,9 @@ def make_demo_gif() -> None:
             draw.text((tab_x + 74, tab_y + 26), tab_title, font=font(23, active),
                       fill=(255, 255, 255) if active else (130, 148, 174), anchor="mm")
 
-        draw.text((72, 825), "Peek 1.0   ·   Sample data   ·   Offline",
+        draw.text((72, 825), "Peek 1.0.0   ·   Sample data   ·   Offline",
                   font=font(24), fill=(130, 148, 174))
-        # Preserve the 634 x 857 physical-pixel capture at exactly 1:1.
-        paste_window(frame, load(screenshot_name), (768, 21, 634, 857))
+        paste_window(frame, load(screenshot_name), (770, 45, 630, 810))
         stills.append(frame.convert("RGB"))
 
     # Clean cuts keep every GIF frame readable, even when GitHub pauses a frame.
@@ -168,7 +169,7 @@ def make_social_preview(_background_path: Path | None) -> None:
 
     draw.text((402, 38), "Three questions. One window.",
               font=font(34, True), fill=(24, 35, 52))
-    draw.text((402, 81), "Peek 1.0   ·   Windows 10 / 11   ·   Sample data",
+    draw.text((402, 81), "Peek 1.0.0   ·   Windows 10 / 11   ·   Sample data",
               font=font(18), fill=(88, 101, 120))
 
     cards = [
@@ -178,9 +179,12 @@ def make_social_preview(_background_path: Path | None) -> None:
     ]
     card_y = 124
     card_width = 268
-    card_height = 462
+    card_height = 398
     for index, (image_name, title) in enumerate(cards):
         x = 398 + index * 286
+        draw.text((x + card_width // 2, card_y + 432),
+                  ("Ctrl + Shift + G", "Drop a file", "Ctrl + Shift + F")[index],
+                  font=font(20, True), anchor="mm", fill=(37, 99, 235))
         draw.rounded_rectangle(
             (x, card_y, x + card_width, card_y + card_height),
             radius=12,
@@ -202,10 +206,14 @@ def make_social_preview(_background_path: Path | None) -> None:
 
 def main() -> None:
     for i, name in enumerate(("ghost", "unlock", "focus")):
-        source = ROOT / "build" / f"sample{i}.raw"
-        if source.exists():
+        for zh in (False, True):
+            source = ROOT / "build" / f"sample{i + 3 * zh}.raw"
             capture = Image.frombytes("RGB", (630,810), source.read_bytes(), "raw", "BGRX")
-            for target in (f"peek-{name}-en.png", f"peek-demo-{name}-hd.png"):
+            if len(capture.getcolors(65536) or []) < 64:
+                raise ValueError(f"Check preview rendering: {source}")
+            targets = [f"peek-{name}.png"] if zh else [
+                f"peek-{name}-en.png", f"peek-demo-{name}-hd.png", f"peek-demo-{name}.png"]
+            for target in targets:
                 capture.save(IMAGES / target)
     parser = ArgumentParser()
     parser.add_argument("--background", type=Path)

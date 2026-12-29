@@ -1,4 +1,6 @@
-# WinGet package request
+# Historical WinGet package request (0.1.0)
+
+Do not resubmit this template. For 1.0.0 see [the update PR](https://github.com/microsoft/winget-pkgs/pull/519978). Keep the existing identifier `HaBaDEDE.Peek` across upgrades.
 
 Title: `[Package Request]: Peek`
 

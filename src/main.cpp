@@ -4,7 +4,14 @@
 #include <windows.h>
 #include <shellapi.h>
 
+#ifdef PEEK_PREVIEWS
+namespace peek { int RenderSamples(); }
+#endif
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
+#ifdef PEEK_PREVIEWS
+    return peek::RenderSamples();
+#else
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argv && argc >= 2 && std::wstring(argv[1]) == L"--self-test") {
@@ -15,4 +22,5 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     if (argv) LocalFree(argv);
     peek::App app;
     return app.Run(instance, show_command);
+#endif
 }

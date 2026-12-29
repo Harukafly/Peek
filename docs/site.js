@@ -13,6 +13,10 @@
     });
     button.textContent = next === "zh" ? "EN" : "中文";
     button.dataset.language = next;
+    document.querySelectorAll("[data-preview]").forEach((image) => {
+      const name = image.dataset.preview;
+      image.src = next === "zh" ? `images/peek-${name}.png` : `images/peek-demo-${name}-hd.png`;
+    });
     localStorage.setItem("peek-site-language", next);
   }
 

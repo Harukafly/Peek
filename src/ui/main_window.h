@@ -41,6 +41,9 @@ public:
     [[nodiscard]] Language CurrentLanguage() const { return language_; }
 
 private:
+#ifdef PEEK_PREVIEWS
+    friend int RenderSamples();
+#endif
     enum class Tab { Ghost, Unlock, Focus };
     static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
     LRESULT HandleMessage(UINT message, WPARAM wparam, LPARAM lparam);

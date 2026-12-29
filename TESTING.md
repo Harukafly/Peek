@@ -10,7 +10,15 @@ Run all commands from a normal, unelevated PowerShell window first. Repeat prote
 
 The script launches Peek, checks that it stays alive, creates a short PowerShell process, and creates a temporary file lock for the manual Unlock step.
 
-## Scoop package smoke test
+## Release checks (1.0.0 and later)
+
+- Build previews in a separate directory: `cmake -S . -B build/preview -A x64 -DPEEK_PREVIEWS=ON`, then `cmake --build build/preview --config Release`. From the repository root run `build/preview/bin/Release/Peek.exe`, then `python scripts/generate-doc-assets.py` and `python scripts/record-demo.py` (Pillow and imageio-ffmpeg). Never distribute the preview build.
+- Check all three panels in both languages, GIF and MP4. Verify paths, contrast and divider clearance.
+- Test Ghost scroll, pause, resume and clear. Freeze Focus with Space, copy with Ctrl+C, minimize while inspecting and verify the highlight disappears.
+- Test both hotkey pairs, Explorer file integration on/off, and scrolling five owners without acting on a hidden selection.
+- Compare the downloaded Release hash to SHA256SUMS.txt, Scoop and WinGet. Run `scoop update`, then `scoop install peek` or `scoop update peek` with the project bucket configured. Check `scoop prefix peek` and the installed file version. Check WinGet independently after ingestion.
+
+## Historical Scoop package smoke test (0.1.0)
 
 The self-hosted `bucket/peek.json` manifest was tested on 2026-08-14 in an isolated Scoop environment:
 

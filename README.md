@@ -27,7 +27,9 @@
 
 `winget install --id HaBaDEDE.Peek -e`
 
-软件源可能滞后，安装后重新打开终端输入 `peek`。 / Package feeds may lag. Run `peek` in a new terminal.
+WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若仍是 0.1.0，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.0) 或 Scoop。安装后重新打开终端输入 `peek`。
+
+Check the WinGet version first. If it still lists 0.1.0, use the release above or Scoop. After package installation, run `peek` in a new terminal.
 
 </div>
 
@@ -111,7 +113,7 @@ Ghost 在后台观察短生命周期的进程和顶层窗口事件。当命令�
 3. 点击记录可展开路径和父进程等详细信息。
 4. 可从记录中打开程序所在位置，或直接进入 Focus 探查模式。
 
-Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径和命令行可能来不及读取；如果 WMI 订阅被系统策略阻止，Peek 会自动切换到低开销的 250 ms 进程快照模式。
+Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径可能来不及读取，卡片不显示命令行；如果 WMI 订阅被系统策略阻止，Peek 会自动切换到低开销的 250 ms 进程快照模式。
 
 ### 解锁 Unlock
 
@@ -159,6 +161,9 @@ Focus 是一个面向普通用户的轻量 UI 探针。它会高亮鼠标下方�
 | --- | --- |
 | 打开最近的闪现记录 | `Ctrl + Shift + G` |
 | 进入 Focus 探查模式 | `Ctrl + Shift + F` |
+| 固定探查结果 / 复制摘要 | `Space` / `Ctrl+C` |
+| 切换备用快捷键 | 托盘右键 → `Ctrl+Alt+G / F` |
+| 启用或关闭文件右键入口 | 托盘右键 → 资源管理器文件右键菜单 |
 | 退出 Focus | `Esc` |
 | 重新打开主窗口 | 单击或双击托盘图标 |
 | 打开托盘菜单 | 右键托盘图标 |
@@ -203,7 +208,7 @@ README 语言也可以通过页面顶部的 [简体中文](#readme-zh) / [Englis
 - 不需要登录，不收集遥测，不创建后台事件日志。
 - 捕获的 Ghost 事件只保存在内存中，退出程序后消失。
 - 默认以普通用户权限运行，不会自动请求管理员权限。
-- 对管理员进程和受保护进程，Windows 可能拒绝读取路径、命令行、UI 属性或拒绝结束进程；Peek 会显示系统允许提供的信息。
+- 对管理员进程和受保护进程，Windows 可能拒绝读取路径、UI 属性或拒绝结束进程；Peek 会显示系统允许提供的信息。
 
 ## 从源代码构建
 
@@ -309,7 +314,7 @@ Records include as much of the following as Windows makes available:
 - Parent process and parent executable path
 - Window title
 
-Select a card to expand its details. Ghost keeps only the latest 100 events in memory and writes no background log. Paths and command lines are best-effort for processes that exit very quickly. If local policy blocks WMI subscriptions, Peek automatically falls back to a low-cost 250 ms process snapshot while window events remain event-driven.
+Select a card to expand its details. Ghost keeps only the latest 100 events in memory and writes no background log. Ghost cards omit command lines. Paths are best-effort for processes that exit very quickly. If local policy blocks WMI subscriptions, Peek automatically falls back to a low-cost 250 ms process snapshot while window events remain event-driven.
 
 ### Unlock
 
@@ -343,6 +348,9 @@ Elevated, protected, secure-desktop, or custom-rendered applications may expose 
 | --- | --- |
 | Show the latest Ghost events | `Ctrl + Shift + G` |
 | Start Focus inspection | `Ctrl + Shift + F` |
+| Freeze inspection / copy summary | `Space` / `Ctrl+C` |
+| Switch shortcut pair | Tray → `Ctrl+Alt+G / F` |
+| Toggle file integration | Tray → Explorer file menu |
 | Stop Focus inspection | `Esc` |
 | Reopen the main window | Single- or double-click the tray icon |
 | Open the tray menu | Right-click the tray icon |
@@ -375,7 +383,7 @@ Enable **Remember my choice** to apply the selection automatically next time. Yo
 - No network access, accounts, telemetry, cloud sync, or event database.
 - Captured Ghost events remain in memory and disappear when Peek exits.
 - Peek normally runs unelevated and does not request elevation automatically.
-- Windows may deny paths, command lines, UI properties, or process termination for elevated and protected processes. Peek displays whatever the operating system permits.
+- Windows may deny paths, UI properties, or process termination for elevated and protected processes. Peek displays whatever the operating system permits.
 
 ## Build from source
 

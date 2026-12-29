@@ -24,6 +24,11 @@ add_executable(Peek WIN32
 )
 
 target_include_directories(Peek PRIVATE src resources)
+option(PEEK_PREVIEWS "Build the offline sample renderer instead of the app" OFF)
+if(PEEK_PREVIEWS)
+    target_compile_definitions(Peek PRIVATE PEEK_PREVIEWS)
+    target_sources(Peek PRIVATE scripts/preview.cpp)
+endif()
 target_compile_definitions(Peek PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 if(MSVC)
