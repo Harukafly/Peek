@@ -23,14 +23,14 @@
 
 **[下载最新版本](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe) · [Download latest release](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
-**v1.0.1** · Windows x64 · 示例数据 / Sample data
+**v1.0.2** · Windows x64 · 示例数据 / Sample data
 
-后台查询文件占用，滚轮查看全部占用者。隐藏 Peek 自动停止探查。<br>
-File checks run in the background. Scroll to see all owners. Hiding Peek stops inspection.
+闪现采用轻量快照，隐藏窗口时释放图标缓存。<br>
+Ghost uses lighter fallback snapshots. Hiding Peek releases cached icons.
 
 `winget install --id HaBaDEDE.Peek -e`
 
-WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若低于 1.0.1，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.1) 或 Scoop。安装后重新打开终端输入 `peek`。
+WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若低于 1.0.2，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.2) 或 Scoop。安装后重新打开终端输入 `peek`。
 
 Check the WinGet version first. If it lists an earlier version, use the release above or Scoop. After package installation, run `peek` in a new terminal.
 
@@ -118,7 +118,7 @@ Ghost 在后台观察短生命周期的进程和顶层窗口事件。当命令�
 3. 点击记录可展开路径和父进程等详细信息。
 4. 可从记录中打开程序所在位置，或直接进入 Focus 探查模式。
 
-Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径可能来不及读取，卡片不显示命令行；如果 WMI 订阅被系统策略阻止，Peek 会自动切换到低开销的 250 ms 进程快照模式。
+Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径可能来不及读取，卡片不显示命令行；如果 WMI 订阅被系统策略阻止，Peek 会自动切换到轻量进程快照模式。比采样间隔更短的无窗口进程仍可能漏捕。
 
 ### 解锁 Unlock
 
@@ -321,7 +321,7 @@ Records include as much of the following as Windows makes available:
 - Parent process and parent executable path
 - Window title
 
-Select a card to expand its details. Ghost keeps only the latest 100 events in memory and writes no background log. Ghost cards omit command lines. Paths are best-effort for processes that exit very quickly. If local policy blocks WMI subscriptions, Peek automatically falls back to a low-cost 250 ms process snapshot while window events remain event-driven.
+Select a card to expand its details. Ghost keeps only the latest 100 events in memory and writes no background log. Ghost cards omit command lines. Paths are best-effort for processes that exit very quickly. If local policy blocks WMI subscriptions, Peek automatically falls back to lightweight snapshots. Very brief headless processes may be missed. Window events remain event-driven.
 
 ### Unlock
 
