@@ -10,6 +10,7 @@
 #include <shellapi.h>
 
 #include <functional>
+#include <future>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -93,6 +94,12 @@ private:
     Tab tab_{Tab::Ghost};
     std::wstring unlock_path_;
     std::wstring unlock_error_;
+    struct QueryResult {
+        std::wstring path, error;
+        std::vector<LockOwner> owners;
+    };
+    std::future<QueryResult> query_;
+    void BeginQuery();
     std::vector<LockOwner> lock_owners_;
     int selected_owner_{-1};
     std::size_t owner_offset_{};

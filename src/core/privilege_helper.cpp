@@ -29,7 +29,7 @@ bool PrivilegeHelper::Terminate(DWORD pid, const FILETIME* expected_start_time, 
         error = L"Refusing to terminate this process.";
         return false;
     }
-    HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
+    HANDLE process = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) {
         error = Win32Error(GetLastError());
         return false;

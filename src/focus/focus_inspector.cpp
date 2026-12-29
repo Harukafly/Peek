@@ -100,16 +100,28 @@ bool ReadSnapshot(ProcessResolver& resolver, IUIAutomation* automation, POINT po
 FocusInspector::FocusInspector(ProcessResolver& resolver, SnapshotCallback callback)
     : resolver_(resolver), callback_(std::move(callback)) {}
 
-FocusInspector::~FocusInspector() { Stop(); }
+FocusInspector::~FocusInspector() {
+    {
+        std::lock_guard lock(gate_);
+        quitting_ = true;
+        active_ = false;
+    }
+    wake_.notify_one();
+    if (worker_.joinable()) worker_.join();
+}
 
 void FocusInspector::Start() {
+    std::lock_guard lock(gate_);
     if (active_.exchange(true)) return;
-    worker_ = std::thread([this] { Loop(); });
+    ++generation_;
+    if (!worker_.joinable()) worker_ = std::thread([this] { Loop(); });
+    wake_.notify_one();
 }
 
 void FocusInspector::Stop() {
+    std::lock_guard lock(gate_);
     active_ = false;
-    if (worker_.joinable()) worker_.join();
+    wake_.notify_one();
 }
 
 bool FocusInspector::InspectOnce(POINT point, FocusSnapshot& snapshot, std::wstring& error) const {
@@ -134,20 +146,34 @@ bool FocusInspector::InspectOnce(POINT point, FocusSnapshot& snapshot, std::wstr
 void FocusInspector::Loop() {
     const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     ComPtr<IUIAutomation> automation;
-    if (SUCCEEDED(init)) CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
-    POINT previous{LONG_MIN, LONG_MIN};
-    while (active_) {
-        POINT point{};
-        if (GetCursorPos(&point) && (point.x != previous.x || point.y != previous.y)) {
-            previous = point;
+    std::unique_lock lock(gate_);
+    while (!quitting_) {
+        wake_.wait(lock, [this]{ return quitting_ || active_; });
+        if (quitting_) break;
+        const auto session = generation_;
+        lock.unlock();
+        if (SUCCEEDED(init)) CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
+        POINT previous{LONG_MIN, LONG_MIN};
+        lock.lock();
+        while (active_ && session == generation_) {
+            lock.unlock();
+            POINT point{};
             FocusSnapshot snapshot;
-            if (ReadSnapshot(resolver_, automation.Get(), point, snapshot)) {
-                if (callback_) callback_(std::move(snapshot));
+            bool ready = false;
+            if (GetCursorPos(&point) && (point.x != previous.x || point.y != previous.y)) {
+                previous = point;
+                ready = ReadSnapshot(resolver_, automation.Get(), point, snapshot);
             }
+            lock.lock();
+            if (ready && active_ && session == generation_ && callback_) callback_(std::move(snapshot));
+            wake_.wait_for(lock, std::chrono::milliseconds(50),
+                [&]{ return !active_ || session != generation_; });
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        lock.unlock();
+        automation.Reset();
+        lock.lock();
     }
-    automation.Reset();
+    lock.unlock();
     if (SUCCEEDED(init)) CoUninitialize();
 }
 

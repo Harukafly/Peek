@@ -327,6 +327,17 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             if (wparam == VK_ESCAPE && focus_ && focus_->Active()) { focus_->Stop(); KillTimer(hwnd_, 7); overlay_.Hide(); InvalidateRect(hwnd_, nullptr, FALSE); }
             return 0;
         case WM_TIMER:
+            if (wparam == 8 && query_.valid() &&
+                query_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+                KillTimer(hwnd_, 8);
+                auto result = query_.get();
+                if (result.path != unlock_path_) BeginQuery();
+                else {
+                    lock_owners_ = std::move(result.owners);
+                    unlock_error_ = std::move(result.error);
+                    InvalidateRect(hwnd_, nullptr, FALSE);
+                }
+            }
             if (wparam == 7 && focus_ && focus_->Active() && (GetAsyncKeyState(VK_ESCAPE) & 1)) {
                 focus_->Stop(); KillTimer(hwnd_, 7); overlay_.Hide(); InvalidateRect(hwnd_, nullptr, FALSE);
             }
@@ -502,7 +513,11 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
     Text(dc, unlock_path_.empty() ? strings.drop_file : Elide(unlock_path_, 54), drop, unlock_path_.empty() ? kMuted : kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     RECT choose = R(18, 178, 132, 212, dpi_); Fill(dc, choose, kAccent); SelectObject(dc, font_bold_); Text(dc, strings.choose_file, choose, kBackground, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, font_);
-    if (!unlock_error_.empty()) { RECT err = R(144, 178, 402, 212, dpi_); Text(dc, LocalizeUnlockError(unlock_error_), err, RGB(181, 48, 48)); }
+    if (query_.valid()) {
+        RECT busy = R(144, 178, 402, 212, dpi_);
+        Text(dc, language_ == Language::English ? L"Checking…" : L"正在查询…", busy, kMuted);
+    }
+    else if (!unlock_error_.empty()) { RECT err = R(144, 178, 402, 212, dpi_); Text(dc, LocalizeUnlockError(unlock_error_), err, RGB(181, 48, 48)); }
     else if (!unlock_path_.empty()) { RECT ok = R(144, 178, 402, 212, dpi_); Text(dc, lock_owners_.empty() ? strings.no_owner : std::to_wstring(lock_owners_.size()) + L" " + strings.owners_found, ok, kMuted); }
 
     int y = 224;
@@ -763,7 +778,18 @@ void MainWindow::ChooseFile() {
 void MainWindow::QueryUnlock(const std::wstring& path) {
     SwitchTo(Tab::Unlock);
     owner_offset_ = 0; unlock_path_ = path; unlock_error_.clear(); selected_owner_ = -1;
-    lock_owners_ = unlock_.Query(path, unlock_error_); ShowMain(Tab::Unlock);
+    lock_owners_.clear();
+    if (!query_.valid()) BeginQuery();
+    ShowMain(Tab::Unlock);
+}
+
+void MainWindow::BeginQuery() {
+    query_ = std::async(std::launch::async, [&service = unlock_, path = unlock_path_] {
+        QueryResult result{path};
+        result.owners = service.Query(path, result.error);
+        return result;
+    });
+    SetTimer(hwnd_, 8, 50, nullptr);
 }
 
 void MainWindow::RevealPath(const std::wstring& path) {
@@ -778,7 +804,7 @@ void MainWindow::RevealSelectedProcess() {
 
 void MainWindow::TerminateSelectedProcess() {
     if (selected_owner_ < 0 || selected_owner_ >= static_cast<int>(lock_owners_.size())) return;
-    const auto& owner = lock_owners_[selected_owner_];
+    const auto owner = lock_owners_[selected_owner_];
     const auto& strings = Texts();
     const std::wstring prompt = std::wstring(strings.terminate_question) + L" " + owner.process.name + L" (PID " + std::to_wstring(owner.process.pid) + L")?\n\n" + strings.unsaved_warning;
     if (MessageBoxW(hwnd_, prompt.c_str(), strings.terminate_title, MB_ICONWARNING | MB_OKCANCEL | MB_DEFBUTTON2) != IDOK) return;

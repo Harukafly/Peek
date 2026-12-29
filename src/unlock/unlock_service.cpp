@@ -38,9 +38,12 @@ std::vector<LockOwner> UnlockService::Query(const std::wstring& file_path, std::
         return result;
     }
 
-    std::vector<RM_PROCESS_INFO> owners(needed);
-    count = needed;
-    status = RmGetList(session, &needed, &count, owners.data(), &reboot_reasons);
+    std::vector<RM_PROCESS_INFO> owners;
+    for (int attempt = 0; attempt < 4 && status == ERROR_MORE_DATA; ++attempt) {
+        owners.resize(needed);
+        count = needed;
+        status = RmGetList(session, &needed, &count, owners.data(), &reboot_reasons);
+    }
     RmEndSession(session);
     if (status != ERROR_SUCCESS) { error = L"Lock query failed: " + std::to_wstring(status); return result; }
 
