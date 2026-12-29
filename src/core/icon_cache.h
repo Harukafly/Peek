@@ -13,6 +13,7 @@ class IconCache {
 public:
     explicit IconCache(std::size_t capacity = 64);
     ~IconCache();
+    void Clear();
     HICON Get(const std::wstring& exe_path);
 
 private:

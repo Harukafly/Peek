@@ -144,7 +144,6 @@ bool FocusInspector::InspectOnce(POINT point, FocusSnapshot& snapshot, std::wstr
 }
 
 void FocusInspector::Loop() {
-    const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     ComPtr<IUIAutomation> automation;
     std::unique_lock lock(gate_);
     while (!quitting_) {
@@ -152,6 +151,7 @@ void FocusInspector::Loop() {
         if (quitting_) break;
         const auto session = generation_;
         lock.unlock();
+        const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         if (SUCCEEDED(init)) CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
         POINT previous{LONG_MIN, LONG_MIN};
         lock.lock();
@@ -171,10 +171,10 @@ void FocusInspector::Loop() {
         }
         lock.unlock();
         automation.Reset();
+        if (SUCCEEDED(init)) CoUninitialize();
         lock.lock();
     }
     lock.unlock();
-    if (SUCCEEDED(init)) CoUninitialize();
 }
 
 } // namespace peek

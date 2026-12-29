@@ -7,7 +7,14 @@ namespace peek {
 IconCache::IconCache(std::size_t capacity) : capacity_(capacity) {}
 
 IconCache::~IconCache() {
+    Clear();
+}
+
+void IconCache::Clear() {
+    std::lock_guard lock(mutex_);
     for (auto& [_, entry] : entries_) if (entry.icon) DestroyIcon(entry.icon);
+    entries_.clear();
+    order_.clear();
 }
 
 HICON IconCache::Get(const std::wstring& exe_path) {
@@ -17,7 +24,7 @@ HICON IconCache::Get(const std::wstring& exe_path) {
         return found->second.icon;
     }
     SHFILEINFOW shell{};
-    if (exe_path.empty() || !SHGetFileInfoW(exe_path.c_str(), 0, &shell, sizeof(shell), SHGFI_ICON | SHGFI_SMALLICON)) {
+    if (exe_path.empty() || ExtractIconExW(exe_path.c_str(), 0, nullptr, &shell.hIcon, 1) != 1 || !shell.hIcon) {
         return LoadIconW(nullptr, IDI_APPLICATION);
     }
     order_.push_front(exe_path);

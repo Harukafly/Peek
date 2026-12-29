@@ -26,7 +26,7 @@ Ghost owns two capture sources. WMI callbacks enqueue process start/stop records
 
 ### Ghost
 
-The first version prefers WMI trace event classes because polling can never guarantee seeing a process whose entire lifetime falls between samples. The process event itself contains PID, name and parent PID; full path and command line are enrichment and therefore explicitly best-effort. Some managed Windows installations deny the event subscription to standard users (`WBEM_E_ACCESS_DENIED`), so Peek degrades to a low-cost 250 ms `EnumProcesses` PID snapshot rather than disabling Ghost entirely. Only newly observed PIDs receive the more expensive path and parent enrichment, and the capture thread intentionally avoids synchronous WMI command-line queries. A headless process can still escape if its entire lifetime falls between samples. Window observation remains event-driven through an out-of-context hook, so visible flashes are still captured without injecting a DLL into other applications.
+Ghost prefers WMI trace events without synchronous command-line queries. When denied, it probes SystemBasicProcessInformation at runtime (48 ms wait; PID, sequence, parent, name) and falls back to EnumProcesses (85 ms wait) on older systems. Scheduling and enrichment add latency. Headless processes between samples can be missed. Independent WinEvent hooks retain up to 512 top-level window records for late destroy callbacks.
 
 ### Unlock
 

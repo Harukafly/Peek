@@ -1,6 +1,7 @@
 #include "ghost/ghost_monitor.h"
 
 #include <psapi.h>
+#include <algorithm>
 #include <wbemidl.h>
 #include <wrl/client.h>
 
@@ -8,7 +9,6 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace peek {
@@ -61,23 +61,46 @@ std::wstring HResultText(const wchar_t* operation, HRESULT result) {
     return text.str();
 }
 
-std::unordered_map<DWORD, ProcessInfo> SnapshotProcesses() {
-    std::unordered_map<DWORD, ProcessInfo> processes;
-    std::vector<DWORD> pids(1024);
-    DWORD bytes = 0;
-    while (EnumProcesses(pids.data(), static_cast<DWORD>(pids.size() * sizeof(DWORD)), &bytes)) {
-        if (bytes < pids.size() * sizeof(DWORD)) break;
-        pids.resize(pids.size() * 2);
+// Same x64 layout as SYSTEM_BASICPROCESS_INFORMATION, including on older SDKs.
+struct BasicRow {
+    ULONG next;
+    HANDLE pid, parent;
+    ULONG64 sequence;
+    struct { USHORT length, capacity; PWSTR data; } name;
+};
+
+struct Snapshot {
+    using Query = LONG (NTAPI*)(ULONG, void*, ULONG, ULONG*);
+    Query query = reinterpret_cast<Query>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation"));
+    std::vector<BYTE> buffer = std::vector<BYTE>(65536);
+    std::vector<DWORD> ids = std::vector<DWORD>(1024);
+
+    template<class Visit> bool Read(Visit visit) {
+        while (query) {
+            ULONG bytes{};
+            const auto status = query(252, buffer.data(), static_cast<ULONG>(buffer.size()), &bytes);
+            if (status == static_cast<LONG>(0xc0000004) && buffer.size() < 8388608) {
+                buffer.resize(buffer.size()*2);
+                continue;
+            }
+            if (status < 0 || bytes < sizeof(BasicRow)) { query = nullptr; break; }
+            for (size_t pos = 0; pos + sizeof(BasicRow) <= bytes;) {
+                auto& row = *reinterpret_cast<const BasicRow*>(buffer.data()+pos);
+                visit(HandleToULong(row.pid), HandleToULong(row.parent), row.sequence, row.name.data, row.name.length/2);
+                if (!row.next) return true;
+                pos += row.next;
+            }
+            return false;
+        }
+        DWORD bytes{};
+        while (EnumProcesses(ids.data(), static_cast<DWORD>(ids.size()*sizeof(DWORD)), &bytes)) {
+            if (bytes == ids.size()*sizeof(DWORD)) { ids.resize(ids.size()*2); continue; }
+            for (size_t i=0; i<bytes/sizeof(DWORD); ++i) visit(ids[i],0,0,nullptr,0);
+            return bytes != 0;
+        }
+        return false;
     }
-    const std::size_t count = bytes / sizeof(DWORD);
-    processes.reserve(count);
-    for (std::size_t index = 0; index < count; ++index) {
-        ProcessInfo process;
-        process.pid = pids[index];
-        if (process.pid) processes.emplace(process.pid, std::move(process));
-    }
-    return processes;
-}
+};
 
 } // namespace
 
@@ -117,7 +140,7 @@ bool GhostMonitor::Start(std::wstring& error) {
             std::lock_guard lock(status_mutex_);
             error = wmi_error_.empty() ? L"WMI process trace could not be started." : wmi_error_;
         }
-        error += L" Using the 250 ms process snapshot fallback; command lines may be unavailable.";
+        error += L" Using lightweight process snapshots.";
         poll_thread_ = std::thread([this] { PollLoop(); });
         if (WaitForSingleObject(poll_ready_, 3000) != WAIT_OBJECT_0) {
             error = L"The process snapshot fallback did not become ready.";
@@ -153,7 +176,8 @@ void CALLBACK GhostMonitor::WinEventCallback(HWINEVENTHOOK, DWORD event, HWND hw
 }
 
 void GhostMonitor::OnWindowEvent(DWORD event, HWND hwnd) {
-    if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd &&
+        !(event == EVENT_OBJECT_DESTROY && window_cache_.contains(hwnd))) return;
     const auto now = std::chrono::system_clock::now();
     GhostEvent item;
     item.timestamp = now;
@@ -163,7 +187,14 @@ void GhostMonitor::OnWindowEvent(DWORD event, HWND hwnd) {
         if (event == EVENT_OBJECT_CREATE || event == EVENT_OBJECT_SHOW) {
             item.window = SnapshotWindow(hwnd);
             window_cache_[hwnd] = item.window;
-            window_starts_.try_emplace(hwnd, now);
+            if (event == EVENT_OBJECT_CREATE) window_starts_[hwnd] = now;
+            else window_starts_.try_emplace(hwnd, now);
+            if (window_starts_.size() > 512) {
+                auto oldest = std::min_element(window_starts_.begin(),window_starts_.end(),
+                    [](auto& a, auto& b){return a.second < b.second;});
+                window_cache_.erase(oldest->first);
+                window_starts_.erase(oldest);
+            }
         } else {
             if (auto found = window_cache_.find(hwnd); found != window_cache_.end()) item.window = found->second;
             else item.window = SnapshotWindow(hwnd);
@@ -247,7 +278,7 @@ void GhostMonitor::WmiLoop() {
                 GhostEvent item;
                 item.timestamp = std::chrono::system_clock::now();
                 item.kind = kind;
-                item.process = resolver_.Resolve(pid, parent, name, kind == GhostKind::ProcessStarted);
+                item.process = resolver_.Resolve(pid, parent, name);
                 if (item.process.name.empty()) item.process.name = name;
                 if (!item.process.parent_pid) item.process.parent_pid = parent;
                 store_.Add(std::move(item));
@@ -272,46 +303,54 @@ void GhostMonitor::WmiLoop() {
 }
 
 void GhostMonitor::PollLoop() {
-    auto known = SnapshotProcesses();
-    std::unordered_set<DWORD> observed_starts;
-    if (poll_ready_) SetEvent(poll_ready_);
-    while (!stopping_) {
-        if (WaitForSingleObject(stop_event_, 250) != WAIT_TIMEOUT) break;
-        auto current = SnapshotProcesses();
-
-        for (auto& [pid, process] : current) {
-            if (auto previous = known.find(pid); previous != known.end()) {
-                process = previous->second;
-                continue;
-            }
-            // Keep the capture loop fast. QueryCommandLine uses WMI and can stall long
-            // enough to miss the next short-lived process; WMI-backed monitoring still
-            // performs that enrichment when it is available.
-            ProcessInfo resolved = resolver_.Resolve(pid, process.parent_pid, process.name, false);
-            if (resolved.name.empty()) resolved.name = process.name;
-            if (resolved.name.empty() && resolved.exe_path.empty()) continue;
+    Snapshot snapshot;
+    struct Seen { ULONG64 sequence; unsigned generation; std::wstring name; };
+    std::unordered_map<DWORD, Seen> known;
+    // Process details already live in the bounded EventStore until exit.
+    unsigned generation = 0;
+    bool baseline = true;
+    do {
+        ++generation;
+        const auto now = std::chrono::system_clock::now();
+        auto emit = [&](GhostKind kind, const ProcessInfo& process) {
             GhostEvent event;
-            event.timestamp = std::chrono::system_clock::now();
-            event.kind = GhostKind::ProcessStarted;
-            event.process = resolved;
-            store_.Add(std::move(event));
-            if (notify_) notify_();
-            process = std::move(resolved);
-            observed_starts.insert(pid);
-        }
-
-        for (const auto& [pid, process] : known) {
-            if (current.contains(pid)) continue;
-            if (!observed_starts.erase(pid)) continue;
-            GhostEvent event;
-            event.timestamp = std::chrono::system_clock::now();
-            event.kind = GhostKind::ProcessExited;
+            event.kind = kind;
+            event.timestamp = now;
             event.process = process;
             store_.Add(std::move(event));
             if (notify_) notify_();
+        };
+        auto finish = [&](DWORD pid) {
+            if (auto it = known.find(pid); it != known.end() && !it->second.name.empty()) {
+                ProcessInfo info;
+                info.pid = pid;
+                info.name = std::move(it->second.name);
+                emit(GhostKind::ProcessExited, info);
+            }
+        };
+        bool ok = snapshot.Read([&](DWORD pid, DWORD parent, ULONG64 seq, PCWSTR name, size_t length) {
+            if (!pid || pid == GetCurrentProcessId()) return;
+            auto [it, added] = known.try_emplace(pid, Seen{seq,generation});
+            auto& entry = it->second;
+            entry.generation = generation;
+            if (!added && (!seq || entry.sequence == seq)) return;
+            if (!added) finish(pid);
+            entry.sequence = seq;
+            if (baseline) return;
+            auto info = resolver_.Resolve(pid,parent,name ? std::wstring(name,length) : std::wstring{});
+            if (info.name.empty()) return;
+            emit(GhostKind::ProcessStarted,info);
+            entry.name = std::move(info.name);
+        });
+        if (ok) {
+            for (auto it=known.begin(); it!=known.end();) {
+                if (it->second.generation == generation) { ++it; continue; }
+                finish(it->first);
+                it = known.erase(it);
+            }
+            if (baseline) { baseline = false; SetEvent(poll_ready_); }
         }
-        known = std::move(current);
-    }
+    } while (!stopping_ && WaitForSingleObject(stop_event_,snapshot.query ? 48 : 85) == WAIT_TIMEOUT);
 }
 
 } // namespace peek

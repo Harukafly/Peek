@@ -254,6 +254,10 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             if (wparam == SIZE_MINIMIZED && focus_ && focus_->Active()) ToggleFocus();
             break;
         case WM_SHOWWINDOW:
+            if (!wparam) {
+                icons_.Clear();
+                if (!offset_ && !expanded_event_) history_.clear();
+            }
             if (!wparam && focus_ && focus_->Active()) ToggleFocus();
             break;
         case WM_SETTINGCHANGE: ApplyTheme(hwnd_); return 0;
