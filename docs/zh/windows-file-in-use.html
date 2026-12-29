@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windows 文件被占用，无法删除或重命名怎么办？ | Peek</title>
+<meta name="description" content="出现“文件已在另一程序中打开”时，先查哪个进程正在使用文件。打开 Peek 的解锁页，把文件拖进去，或点击选择文件。">
+<link rel="canonical" href="https://harukafly.github.io/Peek/zh/windows-file-in-use.html">
+<link rel="alternate" hreflang="zh-CN" href="https://harukafly.github.io/Peek/zh/windows-file-in-use.html">
+<link rel="alternate" hreflang="en" href="https://harukafly.github.io/Peek/en/windows-file-in-use.html">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../images/peek-icon.png">
+<meta property="og:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
+</head>
+<body>
+<main class="guide">
+<header><a href="../">← Peek</a><a href="../en/windows-file-in-use.html">English</a></header>
+<article>
+<p class="eyebrow">WINDOWS 10 / 11 · UNLOCK</p>
+<h1>Windows 文件被占用，无法删除或重命名怎么办？</h1>
+<p>出现“文件已在另一程序中打开”时，先查哪个进程正在使用文件。打开 Peek 的解锁页，把文件拖进去，或点击选择文件。</p>
+<ol><li>查看进程名、PID 和程序路径。多个同名程序同时运行时，用 PID 区分。</li><li>先保存工作，再关闭对应文档或应用。把文件重新拖入 Peek，确认占用是否解除。</li><li>回到资源管理器重试。如果只在某个文件夹出错，先确认错误是文件占用还是访问权限不足。</li></ol>
+<p class="notice">Windows Restart Manager 不一定列出所有占用者。结束进程可能丢失未保存的数据，Peek 不会强制关闭文件句柄。</p>
+<a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">下载 Peek.exe · x64</a>
+<figure><img src="../images/peek-unlock.png" width="630" height="810" alt="Peek unlock"><figcaption>示例数据</figcaption></figure>
+</article>
+<h2>相关问题</h2>
+<p><a href="windows-cmd-flash.html">Windows 黑框一闪而过，怎么查是哪个进程？</a></p>
+<p><a href="windows-ui-inspector.html">如何查看鼠标下的窗口句柄、控件类名和 PID？</a></p>
+</main>
+</body>
+</html>

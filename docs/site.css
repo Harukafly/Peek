@@ -1,3 +1,14 @@
+.guide { max-width: 760px; margin: auto; padding: 28px 24px 70px; font-size: 18px; line-height: 1.75; }
+.guide header { display: flex; justify-content: space-between; margin-bottom: 48px; }
+.guide h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.25; letter-spacing: -.02em; }
+.guide h2 { font-size: 24px; }
+.guide li { margin-bottom: 12px; }
+.guide .notice { border-left: 3px solid var(--blue); padding-left: 16px; color: var(--muted); }
+.guide figure { margin: 36px auto; text-align: center; color: var(--muted); font-size: 14px; }
+.guide img { margin: 0 auto 10px; width: min(100%, 420px); height: auto; }
+.guide a:not(.button), .feature-copy .guide-link { color: var(--blue-dark); text-decoration: underline; text-underline-offset: 4px; }
+.guide-link { display: block; margin-top: 14px; }
+
 :root {
   color-scheme: light;
   --ink: #10213a;

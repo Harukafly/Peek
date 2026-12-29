@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to find which process is locking a file on Windows | Peek</title>
+<meta name="description" content="If Windows says a file is open in another program, open Unlock in Peek and drop the file onto the window or use Choose file.">
+<link rel="canonical" href="https://harukafly.github.io/Peek/en/windows-file-in-use.html">
+<link rel="alternate" hreflang="zh-CN" href="https://harukafly.github.io/Peek/zh/windows-file-in-use.html">
+<link rel="alternate" hreflang="en" href="https://harukafly.github.io/Peek/en/windows-file-in-use.html">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../images/peek-icon.png">
+<meta property="og:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
+</head>
+<body>
+<main class="guide">
+<header><a href="../">← Peek</a><a href="../zh/windows-file-in-use.html">简体中文</a></header>
+<article>
+<p class="eyebrow">WINDOWS 10 / 11 · UNLOCK</p>
+<h1>How to find which process is locking a file on Windows</h1>
+<p>If Windows says a file is open in another program, open Unlock in Peek and drop the file onto the window or use Choose file.</p>
+<ol><li>Check the process name, PID and executable path. The PID distinguishes multiple instances of the same app.</li><li>Save your work and close the document or app normally. Drop the file again to check whether the lock is gone.</li><li>Retry the rename or deletion in Explorer. If the message says access denied, check permissions before assuming a lock.</li></ol>
+<p class="notice">Windows Restart Manager may not list every owner. Ending a process can lose unsaved work. Peek does not forcibly close handles.</p>
+<a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">Download Peek.exe · x64</a>
+<figure><img src="../images/peek-unlock-en.png" width="630" height="810" alt="Peek unlock"><figcaption>Sample data</figcaption></figure>
+</article>
+<h2>Related questions</h2>
+<p><a href="windows-cmd-flash.html">A Command Prompt window flashed and disappeared. What ran?</a></p>
+<p><a href="windows-ui-inspector.html">How to inspect a Windows control: HWND, class name and PID</a></p>
+</main>
+</body>
+</html>

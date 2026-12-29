@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windows 黑框一闪而过，怎么查是哪个进程？ | Peek</title>
+<meta name="description" content="先打开 Peek 并让它留在托盘。下次 CMD 或 PowerShell 窗口闪过时，按 Ctrl + Shift + G 查看最近的进程和窗口。">
+<link rel="canonical" href="https://harukafly.github.io/Peek/zh/windows-cmd-flash.html">
+<link rel="alternate" hreflang="zh-CN" href="https://harukafly.github.io/Peek/zh/windows-cmd-flash.html">
+<link rel="alternate" hreflang="en" href="https://harukafly.github.io/Peek/en/windows-cmd-flash.html">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../images/peek-icon.png">
+<meta property="og:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
+</head>
+<body>
+<main class="guide">
+<header><a href="../">← Peek</a><a href="../en/windows-cmd-flash.html">English</a></header>
+<article>
+<p class="eyebrow">WINDOWS 10 / 11 · GHOST</p>
+<h1>Windows 黑框一闪而过，怎么查是哪个进程？</h1>
+<p>先打开 Peek 并让它留在托盘。下次 CMD 或 PowerShell 窗口闪过时，按 Ctrl + Shift + G 查看最近的进程和窗口。</p>
+<ol><li>按时间找到刚才的记录。窗口标题可能比 cmd.exe 这个通用名称更有用。</li><li>展开记录，查看程序路径和父进程。例如，父进程是更新程序时，可以对照它的更新时间。</li><li>如果总在登录后出现，打开任务计划程序，对照任务的上次运行时间和操作路径。</li></ol>
+<p class="notice">Ghost 不能追溯启动前的活动。系统限制进程事件订阅时，极短的无窗口进程可能漏捕。仅凭黑框不能判断程序是否有害。</p>
+<a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">下载 Peek.exe · x64</a>
+<figure><img src="../images/peek-ghost.png" width="630" height="810" alt="Peek ghost"><figcaption>示例数据</figcaption></figure>
+</article>
+<h2>相关问题</h2>
+<p><a href="windows-file-in-use.html">Windows 文件被占用，无法删除或重命名怎么办？</a></p>
+<p><a href="windows-ui-inspector.html">如何查看鼠标下的窗口句柄、控件类名和 PID？</a></p>
+</main>
+</body>
+</html>

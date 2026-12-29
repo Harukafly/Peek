@@ -21,6 +21,10 @@
 
 [简体中文](#readme-zh) · [English](#readme-en)
 
+[黑框一闪而过](https://harukafly.github.io/Peek/zh/windows-cmd-flash.html) · [查询文件占用](https://harukafly.github.io/Peek/zh/windows-file-in-use.html) · [查看窗口句柄](https://harukafly.github.io/Peek/zh/windows-ui-inspector.html)
+
+[CMD flashes](https://harukafly.github.io/Peek/en/windows-cmd-flash.html) · [File in use](https://harukafly.github.io/Peek/en/windows-file-in-use.html) · [Inspect HWND](https://harukafly.github.io/Peek/en/windows-ui-inspector.html)
+
 **[下载最新版本](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe) · [Download latest release](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
 **v1.0.2** · Windows x64 · 示例数据 / Sample data

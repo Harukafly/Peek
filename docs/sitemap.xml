@@ -5,4 +5,10 @@
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url><loc>https://harukafly.github.io/Peek/zh/windows-cmd-flash.html</loc></url>
+  <url><loc>https://harukafly.github.io/Peek/zh/windows-file-in-use.html</loc></url>
+  <url><loc>https://harukafly.github.io/Peek/zh/windows-ui-inspector.html</loc></url>
+  <url><loc>https://harukafly.github.io/Peek/en/windows-cmd-flash.html</loc></url>
+  <url><loc>https://harukafly.github.io/Peek/en/windows-file-in-use.html</loc></url>
+  <url><loc>https://harukafly.github.io/Peek/en/windows-ui-inspector.html</loc></url>
 </urlset>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to inspect a Windows control: HWND, class name and PID | Peek</title>
+<meta name="description" content="Press Ctrl + Shift + F in Peek and point at a button or text field. The outline highlights the current target.">
+<link rel="canonical" href="https://harukafly.github.io/Peek/en/windows-ui-inspector.html">
+<link rel="alternate" hreflang="zh-CN" href="https://harukafly.github.io/Peek/zh/windows-ui-inspector.html">
+<link rel="alternate" hreflang="en" href="https://harukafly.github.io/Peek/en/windows-ui-inspector.html">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../images/peek-icon.png">
+<meta property="og:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
+</head>
+<body>
+<main class="guide">
+<header><a href="../">← Peek</a><a href="../zh/windows-ui-inspector.html">简体中文</a></header>
+<article>
+<p class="eyebrow">WINDOWS 10 / 11 · FOCUS</p>
+<h1>How to inspect a Windows control: HWND, class name and PID</h1>
+<p>Press Ctrl + Shift + F in Peek and point at a button or text field. The outline highlights the current target.</p>
+<ol><li>Check the HWND, window class, title and owning process. Use the PID and executable path to distinguish similar windows.</li><li>If UI Automation is available, compare the control type, Name, AutomationId and bounds. Several web buttons can share one native handle.</li><li>With Peek focused, press Space to freeze the result and Ctrl + C to copy a summary. Press Esc during inspection to stop.</li></ol>
+<p class="notice">Custom-drawn or elevated windows can expose fewer fields. Review titles and paths before sharing a summary.</p>
+<a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">Download Peek.exe · x64</a>
+<figure><img src="../images/peek-focus-en.png" width="630" height="810" alt="Peek focus"><figcaption>Sample data</figcaption></figure>
+</article>
+<h2>Related questions</h2>
+<p><a href="windows-cmd-flash.html">A Command Prompt window flashed and disappeared. What ran?</a></p>
+<p><a href="windows-file-in-use.html">How to find which process is locking a file on Windows</a></p>
+</main>
+</body>
+</html>

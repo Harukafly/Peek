@@ -7,7 +7,10 @@
   function setLanguage(language) {
     const next = language === "zh" ? "zh" : "en";
     document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
-    document.title = next === "zh" ? "Peek — 极小的原生 Windows 工具" : "Peek — Tiny native Windows utility";
+    document.title = next === "zh" ? "Peek — Windows 黑框闪现追踪、文件占用查询和窗口控件探查" : "Peek — Windows process tracker, file lock finder & UI inspector";
+    document.querySelectorAll("[data-guide]").forEach((link) => {
+      link.href = next + "/" + link.dataset.guide + ".html";
+    });
     translatable.forEach((element) => {
       element.textContent = element.dataset[next];
     });

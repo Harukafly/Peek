@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>如何查看鼠标下的窗口句柄、控件类名和 PID？ | Peek</title>
+<meta name="description" content="在 Windows 上按 Ctrl + Shift + F 启动 Peek 探查，把鼠标移到目标按钮或输入框上。高亮框会标出当前目标。">
+<link rel="canonical" href="https://harukafly.github.io/Peek/zh/windows-ui-inspector.html">
+<link rel="alternate" hreflang="zh-CN" href="https://harukafly.github.io/Peek/zh/windows-ui-inspector.html">
+<link rel="alternate" hreflang="en" href="https://harukafly.github.io/Peek/en/windows-ui-inspector.html">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="../images/peek-icon.png">
+<meta property="og:image" content="https://harukafly.github.io/Peek/images/social-preview.png">
+</head>
+<body>
+<main class="guide">
+<header><a href="../">← Peek</a><a href="../en/windows-ui-inspector.html">English</a></header>
+<article>
+<p class="eyebrow">WINDOWS 10 / 11 · FOCUS</p>
+<h1>如何查看鼠标下的窗口句柄、控件类名和 PID？</h1>
+<p>在 Windows 上按 Ctrl + Shift + F 启动 Peek 探查，把鼠标移到目标按钮或输入框上。高亮框会标出当前目标。</p>
+<ol><li>查看 HWND、窗口类名、标题和所属进程。要区分同名窗口，可以对照 PID 和程序路径。</li><li>若应用支持 UI Automation，查看控件类型、Name、AutomationId 和边界。多个网页按钮可能共用同一个窗口句柄。</li><li>让 Peek 保持键盘焦点，按空格固定结果，Ctrl + C 复制摘要。探查时按 Esc 可停止。</li></ol>
+<p class="notice">自绘控件或高权限窗口可能只返回部分字段。分享摘要前检查是否包含私人窗口标题或路径。</p>
+<a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">下载 Peek.exe · x64</a>
+<figure><img src="../images/peek-focus.png" width="630" height="810" alt="Peek focus"><figcaption>示例数据</figcaption></figure>
+</article>
+<h2>相关问题</h2>
+<p><a href="windows-cmd-flash.html">Windows 黑框一闪而过，怎么查是哪个进程？</a></p>
+<p><a href="windows-file-in-use.html">Windows 文件被占用，无法删除或重命名怎么办？</a></p>
+</main>
+</body>
+</html>
