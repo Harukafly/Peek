@@ -7,6 +7,7 @@
 #include <chrono>
 #include <functional>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <unordered_map>
 
@@ -21,12 +22,29 @@ public:
     bool Start(std::wstring& error);
     void Stop();
 
+    enum class ProcessSource { None, Wmi, Poll };
+    enum class TestFault { None, SubscribeFail, SlowStart };
+    struct Status {
+        ProcessSource source{ProcessSource::None};
+        bool poll_baseline_ready{};
+        HRESULT last_wmi_status{};
+        std::wstring detail;
+    };
+
+    void SetTestFault(TestFault fault);
+    void InjectNextResult(HRESULT status);
+    [[nodiscard]] Status CurrentStatus();
+    [[nodiscard]] static bool NextEndsTrace(HRESULT status);
+
 private:
     static void CALLBACK WinEventCallback(HWINEVENTHOOK hook, DWORD event, HWND hwnd,
         LONG object_id, LONG child_id, DWORD event_thread, DWORD event_time);
     void OnWindowEvent(DWORD event, HWND hwnd);
     void WmiLoop();
     void PollLoop();
+    bool ClaimWmi();
+    void BeginPolling();
+    void FallBackFromWmi(HRESULT status, std::wstring message);
 
     EventStore& store_;
     ProcessResolver& resolver_;
@@ -39,6 +57,13 @@ private:
     HANDLE stop_event_{};
     HANDLE poll_ready_{};
     std::mutex status_mutex_;
+    std::mutex source_mutex_;
+    ProcessSource source_{ProcessSource::None};
+    std::atomic_bool poll_baseline_ready_{false};
+    std::atomic<TestFault> test_fault_{TestFault::None};
+    std::atomic_bool inject_next_{false};
+    std::atomic<HRESULT> injected_next_{0};
+    HRESULT last_wmi_status_{};
     std::wstring wmi_error_;
     HWINEVENTHOOK create_destroy_hook_{};
     HWINEVENTHOOK show_hide_hook_{};

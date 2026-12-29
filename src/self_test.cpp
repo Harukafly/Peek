@@ -7,6 +7,8 @@
 #include "ghost/ghost_monitor.h"
 #include "unlock/unlock_service.h"
 
+#include <wbemidl.h>
+
 #include <objbase.h>
 
 #include <atomic>
@@ -110,6 +112,152 @@ int RunSelfTest(const std::wstring& requested_report_path) {
     checks.push_back({L"Ghost short process", ghost_ok && saw_start && saw_stop,
                       ghost_error.empty() ? L"Expected start and stop events for cmd.exe." : ghost_error});
     ghost.Stop();
+
+    // Ghost fallback checks. Synthetic Next results are not a real WMI service fault.
+    checks.push_back({L"Ghost Next classification",
+        !GhostMonitor::NextEndsTrace(WBEM_S_NO_ERROR) && !GhostMonitor::NextEndsTrace(WBEM_S_TIMEDOUT) &&
+        GhostMonitor::NextEndsTrace(WBEM_S_FALSE) && GhostMonitor::NextEndsTrace(WBEM_E_FAILED),
+        L"WBEM_S_TIMEDOUT continues; WBEM_S_FALSE and failed HRESULT end the WMI trace."});
+
+    auto wait_status = [](GhostMonitor& monitor, auto ready, DWORD timeout_ms) {
+        const ULONGLONG deadline = GetTickCount64() + timeout_ms;
+        while (GetTickCount64() < deadline) {
+            if (ready(monitor.CurrentStatus())) return true;
+            Sleep(50);
+        }
+        return false;
+    };
+    auto wait_kind = [](EventStore& events, DWORD pid, GhostKind kind, DWORD timeout_ms) {
+        const ULONGLONG deadline = GetTickCount64() + timeout_ms;
+        while (GetTickCount64() < deadline) {
+            for (const auto& item : events.Snapshot()) {
+                if (item.process.pid == pid && item.kind == kind) return true;
+            }
+            Sleep(50);
+        }
+        return false;
+    };
+    auto count_kind = [](EventStore& events, DWORD pid, GhostKind kind) {
+        int count = 0;
+        for (const auto& item : events.Snapshot()) if (item.process.pid == pid && item.kind == kind) ++count;
+        return count;
+    };
+    auto status_text = [](const GhostMonitor::Status& status) {
+        return L"source=" + std::to_wstring(static_cast<int>(status.source)) +
+            L" baseline=" + std::to_wstring(status.poll_baseline_ready) +
+            L" hr=" + std::to_wstring(static_cast<unsigned long>(status.last_wmi_status)) +
+            L" " + status.detail;
+    };
+    auto run_suspended_child = [&](EventStore& events, std::wstring& detail) {
+        wchar_t module[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, module, static_cast<DWORD>(std::size(module)));
+        std::wstring command = L"\"" + std::wstring(module) + L"\"";
+        STARTUPINFOW startup{}; startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        if (!module[0] || !CreateProcessW(module, command.data(), nullptr, nullptr, FALSE,
+                                          CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
+            detail = L"CreateProcess failed: " + std::to_wstring(GetLastError());
+            return false;
+        }
+        const DWORD pid = process.dwProcessId;
+        const bool started = wait_kind(events, pid, GhostKind::ProcessStarted, 5000);
+        TerminateProcess(process.hProcess, 1);
+        WaitForSingleObject(process.hProcess, 3000);
+        const bool stopped = wait_kind(events, pid, GhostKind::ProcessExited, 5000);
+        const int starts = count_kind(events, pid, GhostKind::ProcessStarted);
+        const int stops = count_kind(events, pid, GhostKind::ProcessExited);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        if (!started || !stopped || starts != 1 || stops != 1) {
+            detail = L"starts=" + std::to_wstring(starts) + L" stops=" + std::to_wstring(stops);
+            return false;
+        }
+        return true;
+    };
+
+    EventStore fallback_store(100);
+    GhostMonitor fallback(fallback_store, resolver, {});
+    fallback.SetTestFault(GhostMonitor::TestFault::SubscribeFail);
+    std::wstring fallback_error;
+    std::wstring fallback_detail;
+    const bool fallback_started = fallback.Start(fallback_error);
+    const bool fallback_ready = fallback_started && wait_status(fallback, [](const GhostMonitor::Status& status) {
+        return status.source == GhostMonitor::ProcessSource::Poll && status.poll_baseline_ready;
+    }, 5000);
+    const bool fallback_ok = fallback_ready && run_suspended_child(fallback_store, fallback_detail);
+    const auto fallback_status = fallback.CurrentStatus();
+    fallback.Stop();
+    checks.push_back({L"Ghost subscribe fallback", fallback_ok,
+                      fallback_ok ? status_text(fallback_status) : (fallback_detail.empty() ? fallback_error + L" " + status_text(fallback_status) : fallback_detail)});
+
+    EventStore slow_store(100);
+    GhostMonitor slow(slow_store, resolver, {});
+    slow.SetTestFault(GhostMonitor::TestFault::SlowStart);
+    std::wstring slow_error;
+    std::wstring slow_detail;
+    const bool slow_started = slow.Start(slow_error);
+    Sleep(1500);
+    const bool slow_ready = slow_started && wait_status(slow, [](const GhostMonitor::Status& status) {
+        return status.source == GhostMonitor::ProcessSource::Poll && status.poll_baseline_ready;
+    }, 5000);
+    const bool slow_ok = slow_ready && run_suspended_child(slow_store, slow_detail);
+    const auto slow_status = slow.CurrentStatus();
+    slow.Stop();
+    checks.push_back({L"Ghost slow WMI fallback", slow_ok,
+                      slow_ok ? status_text(slow_status) : (slow_detail.empty() ? slow_error + L" " + status_text(slow_status) : slow_detail)});
+
+    EventStore runtime_store(100);
+    GhostMonitor runtime(runtime_store, resolver, {});
+    std::wstring runtime_error;
+    std::wstring runtime_detail;
+    const bool runtime_started = runtime.Start(runtime_error);
+    const auto before = runtime.CurrentStatus();
+    bool runtime_ok = false;
+    if (!runtime_started || before.source != GhostMonitor::ProcessSource::Wmi) {
+        runtime_detail = L"UNCOVERED: WMI source was not acquired. " + status_text(before) + L" " + runtime_error;
+    } else {
+        runtime.InjectNextResult(WBEM_S_TIMEDOUT);
+        Sleep(300);
+        const auto after_timeout = runtime.CurrentStatus();
+        if (after_timeout.source != GhostMonitor::ProcessSource::Wmi) {
+            runtime_detail = L"WBEM_S_TIMEDOUT left the WMI source. " + status_text(after_timeout);
+        } else {
+            runtime.InjectNextResult(WBEM_S_FALSE);
+            const bool polled = wait_status(runtime, [](const GhostMonitor::Status& status) {
+                return status.source == GhostMonitor::ProcessSource::Poll && status.poll_baseline_ready &&
+                    status.last_wmi_status == WBEM_S_FALSE;
+            }, 5000);
+            runtime_ok = polled && run_suspended_child(runtime_store, runtime_detail);
+            if (!runtime_ok && runtime_detail.empty()) runtime_detail = status_text(runtime.CurrentStatus());
+        }
+    }
+    runtime.Stop();
+    checks.push_back({L"Ghost runtime fallback", runtime_ok,
+                      runtime_ok ? L"Synthetic WBEM_S_FALSE ended WMI and polling recorded one start and one exit."
+                                 : runtime_detail});
+
+    EventStore failed_store(100);
+    GhostMonitor failed(failed_store, resolver, {});
+    std::wstring failed_error;
+    std::wstring failed_detail;
+    const bool failed_started = failed.Start(failed_error);
+    const auto failed_before = failed.CurrentStatus();
+    bool failed_ok = false;
+    if (!failed_started || failed_before.source != GhostMonitor::ProcessSource::Wmi) {
+        failed_detail = L"UNCOVERED: WMI source was not acquired. " + status_text(failed_before) + L" " + failed_error;
+    } else {
+        failed.InjectNextResult(WBEM_E_FAILED);
+        const bool polled = wait_status(failed, [](const GhostMonitor::Status& status) {
+            return status.source == GhostMonitor::ProcessSource::Poll && status.poll_baseline_ready &&
+                status.last_wmi_status == WBEM_E_FAILED;
+        }, 5000);
+        failed_ok = polled && run_suspended_child(failed_store, failed_detail);
+        if (!failed_ok && failed_detail.empty()) failed_detail = status_text(failed.CurrentStatus());
+    }
+    failed.Stop();
+    checks.push_back({L"Ghost failed HRESULT fallback", failed_ok,
+                      failed_ok ? L"Synthetic WBEM_E_FAILED ended WMI and polling recorded one start and one exit."
+                                : failed_detail});
 
     // Real Restart Manager test: this process holds an exclusive temporary file lock.
     wchar_t temp_dir[MAX_PATH]{}, temp_file[MAX_PATH]{};

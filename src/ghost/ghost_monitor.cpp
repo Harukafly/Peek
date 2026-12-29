@@ -118,6 +118,9 @@ bool GhostMonitor::Start(std::wstring& error) {
     instance_ = this;
     stopping_ = false;
     wmi_available_ = false;
+    source_ = ProcessSource::None;
+    poll_baseline_ready_ = false;
+    last_wmi_status_ = 0;
     wmi_error_.clear();
     stop_event_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     wmi_ready_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -135,20 +138,32 @@ bool GhostMonitor::Start(std::wstring& error) {
     show_hide_hook_ = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr,
         WinEventCallback, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     wmi_thread_ = std::thread([this] { WmiLoop(); });
-    if (WaitForSingleObject(wmi_ready_, 3000) != WAIT_OBJECT_0 || !wmi_available_) {
+    WaitForSingleObject(wmi_ready_, 3000);
+    bool using_wmi = false;
+    {
+        std::lock_guard lock(source_mutex_);
+        using_wmi = source_ == ProcessSource::Wmi;
+    }
+    if (!using_wmi) {
+        BeginPolling();
+        {
+            std::lock_guard lock(source_mutex_);
+            using_wmi = source_ == ProcessSource::Wmi;
+        }
+    }
+    if (!using_wmi) {
         {
             std::lock_guard lock(status_mutex_);
             error = wmi_error_.empty() ? L"WMI process trace could not be started." : wmi_error_;
         }
         error += L" Using lightweight process snapshots.";
-        poll_thread_ = std::thread([this] { PollLoop(); });
         if (WaitForSingleObject(poll_ready_, 3000) != WAIT_OBJECT_0) {
             error = L"The process snapshot fallback did not become ready.";
             Stop();
             return false;
         }
     }
-    if (!create_destroy_hook_ && !show_hide_hook_ && !wmi_available_ && !poll_thread_.joinable()) {
+    if (!create_destroy_hook_ && !show_hide_hook_ && !using_wmi && !poll_thread_.joinable()) {
         error = L"Neither process nor window monitoring could be started.";
         Stop();
         return false;
@@ -157,7 +172,10 @@ bool GhostMonitor::Start(std::wstring& error) {
 }
 
 void GhostMonitor::Stop() {
-    stopping_ = true;
+    {
+        std::lock_guard lock(source_mutex_);
+        stopping_ = true;
+    }
     if (stop_event_) SetEvent(stop_event_);
     if (create_destroy_hook_) { UnhookWinEvent(create_destroy_hook_); create_destroy_hook_ = nullptr; }
     if (show_hide_hook_) { UnhookWinEvent(show_hide_hook_); show_hide_hook_ = nullptr; }
@@ -166,7 +184,68 @@ void GhostMonitor::Stop() {
     if (wmi_ready_) { CloseHandle(wmi_ready_); wmi_ready_ = nullptr; }
     if (poll_ready_) { CloseHandle(poll_ready_); poll_ready_ = nullptr; }
     if (stop_event_) { CloseHandle(stop_event_); stop_event_ = nullptr; }
+    source_ = ProcessSource::None;
+    wmi_available_ = false;
+    poll_baseline_ready_ = false;
     if (instance_ == this) instance_ = nullptr;
+}
+
+void GhostMonitor::SetTestFault(TestFault fault) { test_fault_ = fault; }
+
+void GhostMonitor::InjectNextResult(HRESULT status) {
+    injected_next_ = status;
+    inject_next_ = true;
+}
+
+GhostMonitor::Status GhostMonitor::CurrentStatus() {
+    Status status;
+    {
+        std::lock_guard lock(source_mutex_);
+        status.source = source_;
+    }
+    status.poll_baseline_ready = poll_baseline_ready_;
+    {
+        std::lock_guard lock(status_mutex_);
+        status.last_wmi_status = last_wmi_status_;
+        status.detail = wmi_error_;
+    }
+    return status;
+}
+
+bool GhostMonitor::NextEndsTrace(HRESULT status) {
+    return status != WBEM_S_NO_ERROR && status != WBEM_S_TIMEDOUT;
+}
+
+bool GhostMonitor::ClaimWmi() {
+    std::lock_guard lock(source_mutex_);
+    if (stopping_ || source_ != ProcessSource::None) return false;
+    source_ = ProcessSource::Wmi;
+    wmi_available_ = true;
+    return true;
+}
+
+void GhostMonitor::BeginPolling() {
+    std::lock_guard lock(source_mutex_);
+    if (stopping_ || source_ == ProcessSource::Wmi || source_ == ProcessSource::Poll) return;
+    source_ = ProcessSource::Poll;
+    wmi_available_ = false;
+    if (!poll_thread_.joinable()) poll_thread_ = std::thread([this] { PollLoop(); });
+}
+
+void GhostMonitor::FallBackFromWmi(HRESULT status, std::wstring message) {
+    {
+        std::lock_guard lock(status_mutex_);
+        last_wmi_status_ = status;
+        wmi_error_ = std::move(message);
+    }
+    {
+        std::lock_guard lock(source_mutex_);
+        if (stopping_) return;
+        if (source_ == ProcessSource::Wmi) source_ = ProcessSource::None;
+        wmi_available_ = false;
+    }
+    BeginPolling();
+    if (notify_) notify_();
 }
 
 void CALLBACK GhostMonitor::WinEventCallback(HWINEVENTHOOK, DWORD event, HWND hwnd,
@@ -223,14 +302,31 @@ void GhostMonitor::OnWindowEvent(DWORD event, HWND hwnd) {
 }
 
 void GhostMonitor::WmiLoop() {
-    const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    auto fail = [&](std::wstring message) {
+    auto release_ready = [&] {
+        if (wmi_ready_) SetEvent(wmi_ready_);
+    };
+    auto remember = [&](HRESULT status, std::wstring message) {
         std::lock_guard lock(status_mutex_);
+        last_wmi_status_ = status;
         wmi_error_ = std::move(message);
     };
+    if (test_fault_ == TestFault::SubscribeFail) {
+        remember(WBEM_E_FAILED, L"WMI process subscription failed (test fault).");
+        release_ready();
+        return;
+    }
+    if (test_fault_ == TestFault::SlowStart && stop_event_) {
+        WaitForSingleObject(stop_event_, 4000);
+        if (stopping_) {
+            release_ready();
+            return;
+        }
+    }
+
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (FAILED(init)) {
-        fail(HResultText(L"CoInitializeEx", init));
-        if (wmi_ready_) SetEvent(wmi_ready_);
+        remember(init, HResultText(L"CoInitializeEx", init));
+        release_ready();
         return;
     }
 
@@ -261,37 +357,62 @@ void GhostMonitor::WmiLoop() {
         } else status = connected;
     }
 
-    wmi_available_ = start_events != nullptr && stop_events != nullptr;
-    if (!wmi_available_) fail(HResultText(L"WMI process subscription", status));
-    if (wmi_ready_) SetEvent(wmi_ready_);
+    const bool subscribed = start_events != nullptr && stop_events != nullptr;
+    if (!subscribed) remember(status, HResultText(L"WMI process subscription", status));
+    const bool claimed = subscribed && ClaimWmi();
+    release_ready();
+    if (!claimed) {
+        stop_events.Reset();
+        start_events.Reset();
+        services.Reset();
+        locator.Reset();
+        CoFreeUnusedLibrariesEx(0, 0);
+        CoUninitialize();
+        return;
+    }
 
     auto consume = [&](IEnumWbemClassObject* enumerator, GhostKind kind) {
         IWbemClassObject* objects[16]{};
         ULONG returned = 0;
-        const HRESULT next = enumerator->Next(100, static_cast<ULONG>(std::size(objects)), objects, &returned);
-        if (FAILED(next) && next != WBEM_S_TIMEDOUT) return false;
+        HRESULT next = WBEM_S_NO_ERROR;
+        if (inject_next_.exchange(false)) {
+            next = injected_next_.load();
+        } else {
+            next = enumerator->Next(100, static_cast<ULONG>(std::size(objects)), objects, &returned);
+        }
         for (ULONG i = 0; i < returned; ++i) {
-            const DWORD pid = WmiDword(objects[i], L"ProcessID");
-            const DWORD parent = WmiDword(objects[i], L"ParentProcessID");
-            const std::wstring name = WmiString(objects[i], L"ProcessName");
-            if (pid) {
-                GhostEvent item;
-                item.timestamp = std::chrono::system_clock::now();
-                item.kind = kind;
-                item.process = resolver_.Resolve(pid, parent, name);
-                if (item.process.name.empty()) item.process.name = name;
-                if (!item.process.parent_pid) item.process.parent_pid = parent;
-                store_.Add(std::move(item));
-                if (notify_) notify_();
+            if (!objects[i]) continue;
+            if (!FAILED(next)) {
+                const DWORD pid = WmiDword(objects[i], L"ProcessID");
+                const DWORD parent = WmiDword(objects[i], L"ParentProcessID");
+                const std::wstring name = WmiString(objects[i], L"ProcessName");
+                if (pid) {
+                    GhostEvent item;
+                    item.timestamp = std::chrono::system_clock::now();
+                    item.kind = kind;
+                    item.process = resolver_.Resolve(pid, parent, name);
+                    if (item.process.name.empty()) item.process.name = name;
+                    if (!item.process.parent_pid) item.process.parent_pid = parent;
+                    store_.Add(std::move(item));
+                    if (notify_) notify_();
+                }
             }
             objects[i]->Release();
+            objects[i] = nullptr;
         }
-        return true;
+        {
+            std::lock_guard lock(status_mutex_);
+            last_wmi_status_ = next;
+        }
+        return next;
     };
 
+    HRESULT runtime_status = WBEM_S_NO_ERROR;
     while (!stopping_ && start_events && stop_events) {
-        if (!consume(start_events.Get(), GhostKind::ProcessStarted)) break;
-        if (!consume(stop_events.Get(), GhostKind::ProcessExited)) break;
+        const HRESULT start_next = consume(start_events.Get(), GhostKind::ProcessStarted);
+        if (NextEndsTrace(start_next)) { runtime_status = start_next; break; }
+        const HRESULT stop_next = consume(stop_events.Get(), GhostKind::ProcessExited);
+        if (NextEndsTrace(stop_next)) { runtime_status = stop_next; break; }
     }
 
     stop_events.Reset();
@@ -300,6 +421,13 @@ void GhostMonitor::WmiLoop() {
     locator.Reset();
     CoFreeUnusedLibrariesEx(0, 0);
     CoUninitialize();
+    if (!stopping_ && NextEndsTrace(runtime_status) && runtime_status != WBEM_S_NO_ERROR) {
+        FallBackFromWmi(runtime_status, HResultText(L"WMI process enumeration", runtime_status));
+    } else {
+        std::lock_guard lock(source_mutex_);
+        if (source_ == ProcessSource::Wmi) source_ = ProcessSource::None;
+        wmi_available_ = false;
+    }
 }
 
 void GhostMonitor::PollLoop() {
@@ -348,7 +476,7 @@ void GhostMonitor::PollLoop() {
                 finish(it->first);
                 it = known.erase(it);
             }
-            if (baseline) { baseline = false; SetEvent(poll_ready_); }
+            if (baseline) { baseline = false; poll_baseline_ready_ = true; SetEvent(poll_ready_); }
         }
     } while (!stopping_ && WaitForSingleObject(stop_event_,snapshot.query ? 48 : 85) == WAIT_TIMEOUT);
 }
