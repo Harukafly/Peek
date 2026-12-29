@@ -193,6 +193,10 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
     if (start_ghost) std::exchange(start_ghost, nullptr)();
     ShowWindow(hwnd_, show_command == SW_HIDE ? SW_HIDE : SW_SHOW);
     UpdateWindow(hwnd_);
+    if (!SetPropW(hwnd_, L"Peek.NormalMainWindow", reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)))) {
+        error = L"Peek could not mark its normal window as ready.";
+        return false;
+    }
     return true;
 }
 
@@ -398,13 +402,14 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             }
             else if (LOWORD(wparam) == 3100) ToggleShell(hwnd_);
             else if (LOWORD(wparam) == kOpenCommand) ShowMain(Tab::Ghost);
-            else if (LOWORD(wparam) == kExitCommand) DestroyWindow(hwnd_);
+            else if (LOWORD(wparam) == kExitCommand) { RemovePropW(hwnd_, L"Peek.NormalMainWindow"); DestroyWindow(hwnd_); }
             else if (LOWORD(wparam) == kSettingsCommand) ShowSettings();
             else if (LOWORD(wparam) == kEnglishCommand) SetLanguage(Language::English);
             else if (LOWORD(wparam) == kChineseCommand) SetLanguage(Language::ChineseSimplified);
             return 0;
         case WM_CLOSE: if (file_mode_) DestroyWindow(hwnd_); else HandleCloseRequest(); return 0;
         case WM_DESTROY:
+            RemovePropW(hwnd_, L"Peek.NormalMainWindow");
             if (focus_ && focus_->Active()) focus_->Stop();
             overlay_.Hide(); RemoveTrayIcon();
             UnregisterHotKey(hwnd_, kGhostHotkey); UnregisterHotKey(hwnd_, kFocusHotkey);
@@ -663,6 +668,7 @@ void MainWindow::HandleCloseRequest() {
         return;
     }
     if (close_behavior_ == CloseBehavior::Exit) {
+        RemovePropW(hwnd_, L"Peek.NormalMainWindow");
         DestroyWindow(hwnd_);
         return;
     }
@@ -694,6 +700,7 @@ void MainWindow::HandleCloseRequest() {
             ShowWindow(hwnd_, SW_HIDE);
         } else if (button == kExitCloseButton) {
             if (remember) SetCloseBehavior(CloseBehavior::Exit);
+            RemovePropW(hwnd_, L"Peek.NormalMainWindow");
             DestroyWindow(hwnd_);
         }
         return;
@@ -703,7 +710,7 @@ void MainWindow::HandleCloseRequest() {
         strings.minimize_to_tray + L" = Yes\n" + strings.exit_peek + L" = No";
     const int result = MessageBoxW(hwnd_, fallback.c_str(), L"Peek", MB_ICONQUESTION | MB_YESNOCANCEL);
     if (result == IDYES) ShowWindow(hwnd_, SW_HIDE);
-    else if (result == IDNO) DestroyWindow(hwnd_);
+    else if (result == IDNO) { RemovePropW(hwnd_, L"Peek.NormalMainWindow"); DestroyWindow(hwnd_); }
 }
 
 void MainWindow::ShowSettings() {

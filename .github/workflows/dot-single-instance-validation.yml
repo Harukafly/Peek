@@ -1,0 +1,33 @@
+name: Peek single-instance validation
+
+on:
+  push:
+    branches: ["dot/peek-single-instance-review"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure x64 Release
+        run: cmake -S . -B build/release -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build build/release --config Release --parallel
+
+      - name: Run existing smoke and self-test
+        shell: pwsh
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/ci-smoke.ps1 -Exe ./build/release/bin/Release/Peek.exe
+
+      - name: Run single-instance regression tests
+        shell: pwsh
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-single-instance.ps1 -Exe ./build/release/bin/Release/Peek.exe
