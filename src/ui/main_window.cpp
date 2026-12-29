@@ -16,6 +16,7 @@
 #include <iomanip>
 #include <memory>
 #include <sstream>
+#include <utility>
 
 namespace peek {
 namespace {
@@ -176,7 +177,6 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
     DragAcceptFiles(hwnd_, TRUE);
     overlay_.Create(instance);
     ApplyTheme(hwnd_);
-    AddTrayIcon();
     int argc{};
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args && argc == 3 && std::wstring(args[1]) == L"--unlock") {
@@ -186,9 +186,11 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
         return true;
     }
     if (args) LocalFree(args);
+    AddTrayIcon();
     DWORD alt{}, bytes = sizeof(alt);
     RegGetValueW(HKEY_CURRENT_USER,L"Software\\Peek",L"AltKeys",RRF_RT_REG_DWORD,nullptr,&alt,&bytes);
     BindKeys(alt != 0,error);
+    if (start_ghost) std::exchange(start_ghost, nullptr)();
     ShowWindow(hwnd_, show_command == SW_HIDE ? SW_HIDE : SW_SHOW);
     UpdateWindow(hwnd_);
     return true;
@@ -244,10 +246,16 @@ LRESULT CALLBACK MainWindow::WindowProc(HWND hwnd, UINT message, WPARAM wparam, 
 LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
     if (taskbar_created_message_ != 0 && message == taskbar_created_message_) {
         tray_added_ = false;
-        AddTrayIcon();
+        if (!file_mode_) AddTrayIcon();
         return 0;
     }
     switch (message) {
+        case WM_SIZE:
+            if (wparam == SIZE_MINIMIZED && focus_ && focus_->Active()) ToggleFocus();
+            break;
+        case WM_SHOWWINDOW:
+            if (!wparam && focus_ && focus_->Active()) ToggleFocus();
+            break;
         case WM_SETTINGCHANGE: ApplyTheme(hwnd_); return 0;
         case WM_CONTEXTMENU:
             if (tab_ == Tab::Ghost) {
@@ -265,6 +273,14 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             }
             break;
         case WM_MOUSEWHEEL:
+            if (tab_ == Tab::Unlock && lock_owners_.size() > 4) {
+                auto before = owner_offset_;
+                if (GET_WHEEL_DELTA_WPARAM(wparam) < 0) {
+                    if (owner_offset_ + 4 < lock_owners_.size()) ++owner_offset_;
+                } else if (owner_offset_) --owner_offset_;
+                if (before != owner_offset_) selected_owner_ = -1;
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
             if (tab_ == Tab::Ghost && !history_.empty()) {
                 expanded_event_ = 0;
                 if (GET_WHEEL_DELTA_WPARAM(wparam) < 0) {
@@ -424,7 +440,7 @@ void MainWindow::PaintGhost(HDC dc, const RECT& body) {
                     (!item.window.hwnd || !row.window.hwnd || item.window.hwnd == row.window.hwnd)) {
                     if (item.kind == GhostKind::WindowShown) {
                         row.window = item.window;
-                        row.kind = item.kind;
+                        // Keep the latest event label paired with its time and duration.
                     }
                     if (row.process.parent_name.empty()) row.process.parent_name = item.process.parent_name;
                     if (row.process.exe_path.empty()) row.process.exe_path = item.process.exe_path;
@@ -480,7 +496,8 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
     const auto& strings = Texts();
     SelectObject(dc, font_);
     RECT intro = R(18, 70, 402, 106, dpi_);
-    Text(dc, strings.unlock_question, intro, kMuted);
+    Text(dc, lock_owners_.size() > 4 ? (language_ == Language::English ?
+        L"Scroll to see more processes" : L"滚动查看更多占用进程") : strings.unlock_question, intro, kMuted);
     RECT drop = R(18, 108, 402, 168, dpi_); Fill(dc, drop, kSurface); Frame(dc, drop, kBorder);
     Text(dc, unlock_path_.empty() ? strings.drop_file : Elide(unlock_path_, 54), drop, unlock_path_.empty() ? kMuted : kText, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     RECT choose = R(18, 178, 132, 212, dpi_); Fill(dc, choose, kAccent); SelectObject(dc, font_bold_); Text(dc, strings.choose_file, choose, kBackground, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -489,7 +506,7 @@ void MainWindow::PaintUnlock(HDC dc, const RECT&) {
     else if (!unlock_path_.empty()) { RECT ok = R(144, 178, 402, 212, dpi_); Text(dc, lock_owners_.empty() ? strings.no_owner : std::to_wstring(lock_owners_.size()) + L" " + strings.owners_found, ok, kMuted); }
 
     int y = 224;
-    for (std::size_t i = 0; i < std::min<std::size_t>(lock_owners_.size(), 4); ++i) {
+    for (auto i = owner_offset_; i < std::min(lock_owners_.size(), owner_offset_ + 4); ++i) {
         const auto& owner = lock_owners_[i];
         RECT row = R(18, y, 402, y + 52, dpi_); Fill(dc, row, selected_owner_ == static_cast<int>(i) ? tint : kSurface); Frame(dc, row, kBorder);
         HICON icon = icons_.Get(owner.process.exe_path);
@@ -566,7 +583,7 @@ void MainWindow::OnClick(POINT point) {
     } else if (tab_ == Tab::Unlock) {
         if (Inside(R(18,108,402,212,dpi_), point)) { ChooseFile(); return; }
         int y = 224;
-        for (std::size_t i = 0; i < std::min<std::size_t>(lock_owners_.size(), 4); ++i, y += 60) {
+        for (auto i = owner_offset_; i < std::min(lock_owners_.size(), owner_offset_ + 4); ++i, y += 60) {
             if (Inside(R(18,y,402,y+52,dpi_), point)) { selected_owner_ = static_cast<int>(i); InvalidateRect(hwnd_,nullptr,FALSE); return; }
         }
         if (selected_owner_ >= 0 && Inside(R(18,484,188,522,dpi_), point)) RevealSelectedProcess();
@@ -576,11 +593,12 @@ void MainWindow::OnClick(POINT point) {
 }
 
 void MainWindow::SwitchTo(Tab tab) {
+    if (tab == Tab::Ghost && start_ghost) std::exchange(start_ghost, nullptr)();
     if (tab != Tab::Focus && focus_ && focus_->Active()) ToggleFocus();
     tab_ = tab; InvalidateRect(hwnd_, nullptr, FALSE); }
 
 void MainWindow::ShowMain(Tab tab) {
-    SwitchTo(tab); ShowWindow(hwnd_, SW_SHOW); SetForegroundWindow(hwnd_); InvalidateRect(hwnd_, nullptr, FALSE);
+    SwitchTo(tab); ShowWindow(hwnd_, IsIconic(hwnd_) ? SW_RESTORE : SW_SHOW); SetForegroundWindow(hwnd_); InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
 void MainWindow::AddTrayIcon() {
@@ -743,7 +761,8 @@ void MainWindow::ChooseFile() {
 }
 
 void MainWindow::QueryUnlock(const std::wstring& path) {
-    tab_ = Tab::Unlock; unlock_path_ = path; unlock_error_.clear(); selected_owner_ = -1;
+    SwitchTo(Tab::Unlock);
+    owner_offset_ = 0; unlock_path_ = path; unlock_error_.clear(); selected_owner_ = -1;
     lock_owners_ = unlock_.Query(path, unlock_error_); ShowMain(Tab::Unlock);
 }
 

@@ -38,6 +38,7 @@ public:
     void NotifyGhost();
     void DeliverFocus(FocusSnapshot snapshot);
     [[nodiscard]] HWND Handle() const { return hwnd_; }
+    std::function<void()> start_ghost;
     [[nodiscard]] Language CurrentLanguage() const { return language_; }
 
 private:
@@ -94,6 +95,7 @@ private:
     std::wstring unlock_error_;
     std::vector<LockOwner> lock_owners_;
     int selected_owner_{-1};
+    std::size_t owner_offset_{};
     void BindKeys(bool alt, std::wstring& error);
     bool alt_keys_{};
     bool file_mode_{};

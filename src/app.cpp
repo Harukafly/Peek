@@ -23,6 +23,14 @@ int App::Run(HINSTANCE instance, int show_command) {
                          RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE, nullptr);
 
     std::wstring error;
+    window_.start_ghost = [this] {
+        std::wstring message;
+        if (!ghost_.Start(message)) {
+            const auto title = window_.CurrentLanguage() == Language::ChineseSimplified
+                ? L"Peek — 闪现不可用" : L"Peek — Ghost unavailable";
+            MessageBoxW(window_.Handle(), message.c_str(), title, MB_ICONWARNING);
+        }
+    };
     if (!window_.Create(instance, show_command, error)) {
         MessageBoxW(nullptr, error.c_str(), L"Peek", MB_ICONERROR);
         if (SUCCEEDED(com)) CoUninitialize();
@@ -30,12 +38,6 @@ int App::Run(HINSTANCE instance, int show_command) {
     }
     if (!error.empty()) MessageBoxW(window_.Handle(), error.c_str(), L"Peek", MB_ICONINFORMATION);
 
-    std::wstring ghost_error;
-    if (!ghost_.Start(ghost_error)) {
-        const wchar_t* title = window_.CurrentLanguage() == Language::ChineseSimplified
-            ? L"Peek — 闪现不可用" : L"Peek — Ghost unavailable";
-        MessageBoxW(window_.Handle(), ghost_error.c_str(), title, MB_ICONWARNING);
-    }
     const int result = window_.Run();
     focus_.Stop();
     ghost_.Stop();
