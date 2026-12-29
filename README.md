@@ -25,7 +25,7 @@
 
 **v1.0.0** · Windows x64 · 示例数据 / Sample data
 
-`winget install --id HaBaDEDE.Peek -e` · `choco install peek`
+`winget install --id HaBaDEDE.Peek -e`
 
 软件源可能滞后，安装后重新打开终端输入 `peek`。 / Package feeds may lag. Run `peek` in a new terminal.
 
