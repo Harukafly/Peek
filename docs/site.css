@@ -100,6 +100,10 @@ kbd { display: inline-block; padding: 8px 13px; border: 1px solid #cbd6e4; borde
 .download h2 { margin: 0 0 4px; font-size: 27px; }
 .download p { margin: 0; color: #b9c6d8; }
 .download .button { min-width: 130px; }
+.packages { grid-column: 1 / -1; min-width: 0; }
+.packages summary { cursor: pointer; }
+.packages p { margin-top: 16px; }
+.packages pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; color: #fff; }
 
 footer { display: flex; justify-content: space-between; max-width: 1180px; margin: 0 auto; padding: 28px 24px 40px; border-top: 1px solid var(--line); color: #74859b; font-size: 13px; }
 

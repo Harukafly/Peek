@@ -104,9 +104,9 @@
         <div class="feature-copy">
           <span class="number">02</span>
           <h3>Unlock</h3>
-          <p data-en="Enable the Explorer file menu from the tray." data-zh="在托盘开启文件右键菜单。">Enable the Explorer file menu from the tray.</p>
           <p class="question" data-en="Who is using this file?" data-zh="谁正在占用这个文件？">Who is using this file?</p>
-          <p data-en="Drop a file or choose one. Peek uses Windows Restart Manager to identify likely owners and lets you reveal the executable or end the process after confirmation." data-zh="拖入或选择一个文件。Peek 使用 Windows Restart Manager 查找可能的占用进程，并可定位程序或在确认后结束进程。">Drop a file or choose one. Peek uses Windows Restart Manager to identify likely owners and lets you reveal the executable or end the process after confirmation.</p>
+          <p data-en="Drop a file to check it in the background. Scroll through the results to locate an app or end it after confirmation." data-zh="拖入或选择文件，后台查询占用进程。滚轮查看更多结果，可定位程序或在确认后结束进程。">Drop a file to check it in the background. Scroll through the results to locate an app or end it after confirmation.</p>
+          <p data-en="Enable the Explorer file menu from the tray." data-zh="可从托盘菜单开启文件右键入口。">Enable the Explorer file menu from the tray.</p>
         </div>
         <img data-preview="unlock" src="images/peek-demo-unlock-hd.png" alt="Unlock feature">
       </article>
@@ -115,10 +115,10 @@
         <div class="feature-copy">
           <span class="number">03</span>
           <h3>Focus</h3>
-          <kbd>Space</kbd> <span data-en="Freeze" data-zh="固定">Freeze</span> · <kbd>Ctrl+C</kbd> <span data-en="Copy summary" data-zh="复制摘要">Copy summary</span>
           <p class="question" data-en="What Windows UI is under the pointer?" data-zh="鼠标下面的 Windows UI 是什么？">What Windows UI is under the pointer?</p>
           <p data-en="Highlight a window or control and read its HWND, process, class, title, rectangle, and available UI Automation properties." data-zh="高亮窗口或控件，并读取 HWND、所属进程、窗口类、标题、区域及可用的 UI Automation 属性。">Highlight a window or control and read its HWND, process, class, title, rectangle, and available UI Automation properties.</p>
           <kbd>Ctrl + Shift + F</kbd>
+          <div><kbd>Space</kbd> <span data-en="Freeze" data-zh="固定">Freeze</span> · <kbd>Ctrl+C</kbd> <span data-en="Copy summary" data-zh="复制摘要">Copy summary</span></div>
         </div>
         <img data-preview="focus" src="images/peek-demo-focus-hd.png" alt="Focus feature">
       </article>
@@ -140,11 +140,21 @@
     <section class="download">
       <img src="images/peek-icon.png" width="88" height="88" alt="Peek icon">
       <div>
-        <h2 data-en="Keep the answer one action away." data-zh="让答案始终只差一次操作。">Keep the answer one action away.</h2>
+        <h2 data-en="Get Peek for Windows" data-zh="下载 Windows 版 Peek">Get Peek for Windows</h2>
         <strong class="release-info">v1.0.2 · 507 KiB</strong>
         <p data-en="Download the portable Windows x64 release." data-zh="下载免安装的 Windows x64 版本。">Download the portable Windows x64 release.</p>
       </div>
       <a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe" data-en="Download" data-zh="下载">Download</a>
+      <details class="packages">
+        <summary data-en="Install with Scoop or WinGet" data-zh="使用 Scoop 或 WinGet 安装">Install with Scoop or WinGet</summary>
+        <p data-en="Scoop · Add the bucket once, then install." data-zh="Scoop · 首次使用时添加软件源，再安装。">Scoop · Add the bucket once, then install.</p>
+        <pre><code>scoop bucket add peek https://github.com/Harukafly/Peek
+scoop install peek/peek</code></pre>
+        <p data-en="WinGet · Check the version first. If it is older than the version above, use the direct download or Scoop." data-zh="WinGet · 先查看版本。若低于上方版本，请直接下载或使用 Scoop。">WinGet · Check the version first. If it is older than the version above, use the direct download or Scoop.</p>
+        <pre><code>winget show --id HaBaDEDE.Peek -e</code></pre>
+        <pre><code>winget install --id HaBaDEDE.Peek -e</code></pre>
+        <p data-en="Open a new terminal and run peek." data-zh="安装后重新打开终端，输入 peek 启动。">Open a new terminal and run peek.</p>
+      </details>
     </section>
   </main>
 

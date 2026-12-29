@@ -1,4 +1,6 @@
-# Peek Chocolatey package
+# Peek Chocolatey package (archived)
+
+Historical packaging only. Use the current GitHub release or Scoop bucket for new installations.
 
 This directory contains the Chocolatey Community Repository package for Peek.
 
