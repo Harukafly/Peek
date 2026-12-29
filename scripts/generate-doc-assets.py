@@ -42,7 +42,7 @@ def make_overview() -> None:
     draw = ImageDraw.Draw(canvas)
     draw.text((width // 2, 44), "Three questions. One tiny Windows tool.",
               font=font(42, True), fill=(15, 32, 62), anchor="ma")
-    draw.text((width // 2, 101), "Peek 1.0.0  ·  Sample data",
+    draw.text((width // 2, 101), "Peek 1.0.1  ·  Sample data",
               font=font(25), fill=(66, 91, 128), anchor="ma")
 
     cards = [
@@ -104,7 +104,7 @@ def make_demo_gif() -> None:
             draw.text((tab_x + 74, tab_y + 26), tab_title, font=font(23, active),
                       fill=(255, 255, 255) if active else (130, 148, 174), anchor="mm")
 
-        draw.text((72, 825), "Peek 1.0.0   ·   Sample data   ·   Offline",
+        draw.text((72, 825), "Peek 1.0.1   ·   Sample data   ·   Offline",
                   font=font(24), fill=(130, 148, 174))
         paste_window(frame, load(screenshot_name), (770, 45, 630, 810))
         stills.append(frame.convert("RGB"))
@@ -169,7 +169,7 @@ def make_social_preview(_background_path: Path | None) -> None:
 
     draw.text((402, 38), "Three questions. One window.",
               font=font(34, True), fill=(24, 35, 52))
-    draw.text((402, 81), "Peek 1.0.0   ·   Windows 10 / 11   ·   Sample data",
+    draw.text((402, 81), "Peek 1.0.1   ·   Windows 10 / 11   ·   Sample data",
               font=font(18), fill=(88, 101, 120))
 
     cards = [

@@ -23,13 +23,16 @@
 
 **[下载最新版本](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe) · [Download latest release](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
-**v1.0.0** · Windows x64 · 示例数据 / Sample data
+**v1.0.1** · Windows x64 · 示例数据 / Sample data
+
+后台查询文件占用，滚轮查看全部占用者。隐藏 Peek 自动停止探查。<br>
+File checks run in the background. Scroll to see all owners. Hiding Peek stops inspection.
 
 `winget install --id HaBaDEDE.Peek -e`
 
-WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若仍是 0.1.0，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.0) 或 Scoop。安装后重新打开终端输入 `peek`。
+WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若低于 1.0.1，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.1) 或 Scoop。安装后重新打开终端输入 `peek`。
 
-Check the WinGet version first. If it still lists 0.1.0, use the release above or Scoop. After package installation, run `peek` in a new terminal.
+Check the WinGet version first. If it lists an earlier version, use the release above or Scoop. After package installation, run `peek` in a new terminal.
 
 </div>
 
