@@ -27,14 +27,14 @@
 
 **[下载最新版本](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe) · [Download latest release](https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe)**
 
-**v1.0.2** · Windows x64 · 示例数据 / Sample data
+**v1.0.3** · Windows x64 · 示例数据 / Sample data
 
 闪现采用轻量快照，隐藏窗口时释放图标缓存。<br>
 Ghost uses lighter fallback snapshots. Hiding Peek releases cached icons.
 
 `winget install --id HaBaDEDE.Peek -e`
 
-WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若低于 1.0.2，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.2) 或 Scoop。安装后重新打开终端输入 `peek`。
+WinGet 请先用 `winget show --id HaBaDEDE.Peek -e` 确认版本。若低于 1.0.3，请用 [GitHub Release](https://github.com/Harukafly/Peek/releases/tag/v1.0.3) 或 Scoop。安装后重新打开终端输入 `peek`。
 
 Check the WinGet version first. If it lists an earlier version, use the release above or Scoop. After package installation, run `peek` in a new terminal.
 
