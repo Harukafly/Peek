@@ -136,6 +136,15 @@ try {
     foreach ($name in $manifestNames) {
         $text = (Get-Content -LiteralPath (Join-Path $previousDir $name) -Raw -Encoding UTF8).Replace($old, $v)
         $text = $text -replace 'InstallerSha256: \w+', "InstallerSha256: $hash" -replace 'ReleaseDate: [\d-]+', "ReleaseDate: $ReleaseDate"
+        # The currently supported manifest schema is 1.10.0; 1.12.0 only adds Font.
+        # Accept already-normalized prior releases as well, so subsequent updates work.
+        $schemaHeaders = [regex]::Matches($text, 'winget-manifest\.[A-Za-z]+\.1\.(?:10|12)\.0\.schema\.json')
+        $schemaVersions = [regex]::Matches($text, '(?m)^ManifestVersion: 1\.(?:10|12)\.0\r?$')
+        if ($schemaHeaders.Count -ne 1 -or $schemaVersions.Count -ne 1) {
+            throw "Previous WinGet manifest $name must contain one supported schema header and one ManifestVersion"
+        }
+        $text = $text.Replace('1.12.0.schema.json', '1.10.0.schema.json')
+        $text = [regex]::Replace($text, '(?m)^ManifestVersion: 1\.12\.0(?=\r?$)', 'ManifestVersion: 1.10.0')
         Save (Join-Path $stageDir $name) $text
     }
     winget validate --manifest $stageDir
