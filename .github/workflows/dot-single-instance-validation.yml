@@ -62,3 +62,167 @@ jobs:
           Write-Host "SHA-256: $sha256"
           Write-Host "Byte length: $byteLength"
           Write-Host "KiB size: $kibSize"
+
+      - name: Trial release staging without writes
+        shell: pwsh
+        run: |
+          $bucketVersion = (Get-Content bucket/peek.json -Raw | ConvertFrom-Json).version
+          if ($bucketVersion -eq '1.0.3') {
+            Write-Host 'Bucket is already 1.0.3; skipping trial staging.'
+            exit 0
+          }
+          $exe = (Resolve-Path ./build/release/bin/Release/Peek.exe).Path
+          pwsh -NoProfile -File ./scripts/prepare-release.ps1 -Exe $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dirty = git status --porcelain
+          if ($dirty) {
+            Write-Host $dirty
+            throw 'Trial staging changed tracked files'
+          }
+          Write-Host 'Trial staging left the checkout unchanged.'
+
+      - name: Prepare tested candidate artifact
+        shell: pwsh
+        run: |
+          $exe = Get-Item ./build/release/bin/Release/Peek.exe
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          New-Item -ItemType Directory -Force -Path candidate | Out-Null
+          Copy-Item -LiteralPath $exe.FullName -Destination candidate/Peek.exe
+          [IO.File]::WriteAllText((Join-Path (Get-Location) 'candidate/SHA256SUMS.txt'), "$hash  Peek.exe`n")
+          $stored = (Get-FileHash candidate/Peek.exe -Algorithm SHA256).Hash
+          if ($stored -ne $hash) { throw 'Candidate copy SHA-256 mismatch' }
+          Write-Host "Candidate SHA-256: $hash"
+          Write-Host "Candidate byte length: $($exe.Length)"
+
+      - name: Upload tested candidate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Peek-v1.0.3-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 3
+
+  stage:
+    needs: validate
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download tested candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Peek-v1.0.3-candidate
+          path: candidate
+
+      - name: Verify stored candidate SHA
+        shell: pwsh
+        run: |
+          $exe = Get-Item candidate/Peek.exe
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $checksum = (Get-Content candidate/SHA256SUMS.txt -Raw).Trim()
+          if ($checksum -notmatch "^$hash\s+Peek\.exe$") { throw 'Candidate checksum does not match stored SHA-256' }
+          $version = $exe.VersionInfo.ProductVersion.Trim()
+          if ($version -ne '1.0.3') { throw "Candidate ProductVersion is $version" }
+          Write-Host "Candidate ProductVersion: $version"
+          Write-Host "Candidate SHA-256: $hash"
+          Write-Host "Candidate byte length: $($exe.Length)"
+
+      - name: Ensure winget validate availability
+        shell: pwsh
+        run: |
+          function Test-Winget {
+            $windowsApps = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'
+            if ((Test-Path -LiteralPath $windowsApps) -and ($env:Path -notlike "*$windowsApps*")) {
+              $env:Path = "$windowsApps;$env:Path"
+            }
+            $cmd = Get-Command winget -ErrorAction SilentlyContinue
+            if (-not $cmd) { return $false }
+            winget --version | Out-Host
+            return ($LASTEXITCODE -eq 0)
+          }
+          if (-not (Test-Winget)) {
+            Write-Host 'winget is missing; running official Microsoft.WinGet.Client repair.'
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -Command @'
+          $ErrorActionPreference = "Stop"
+          $progressPreference = "silentlyContinue"
+          Install-PackageProvider -Name NuGet -Force | Out-Null
+          Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
+          Repair-WinGetPackageManager -Force -Latest
+          '@
+            if ($LASTEXITCODE -ne 0) { throw 'Official WinGet repair failed' }
+            $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+            if (-not (Test-Winget)) { throw 'winget is still unavailable after official repair' }
+          }
+          $winget = Get-Command winget -ErrorAction Stop
+          $wingetDir = Split-Path -Parent $winget.Source
+          if ($wingetDir) { $wingetDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+          Write-Host "winget: $($winget.Source)"
+
+      - name: Formal stage or verify existing staging
+        shell: pwsh
+        run: |
+          $candidate = Get-Item candidate/Peek.exe
+          $candidateHash = (Get-FileHash $candidate.FullName -Algorithm SHA256).Hash
+          $releaseDate = [datetime]::UtcNow.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
+          $bucketVersion = (Get-Content bucket/peek.json -Raw | ConvertFrom-Json).version
+          Write-Host "Bucket version: $bucketVersion"
+          if ($bucketVersion -eq '1.0.3') {
+            Write-Host 'Bucket is already 1.0.3; verifying staged distribution and feeds.'
+            $dateLine = @(Get-Content packaging/winget/HaBaDEDE.Peek/1.0.3/HaBaDEDE.Peek.installer.yaml | Where-Object { $_ -match '^ReleaseDate: \d{4}-\d{2}-\d{2}$' })
+            if ($dateLine.Count -ne 1) { throw 'Committed WinGet ReleaseDate missing or invalid' }
+            $releaseDate = $dateLine[0].Substring(13)
+            pwsh -NoProfile -File ./scripts/check-release.ps1 -Directory dist -CheckFeeds
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            winget validate --manifest packaging/winget/HaBaDEDE.Peek/1.0.3
+            if ($LASTEXITCODE -ne 0) { throw 'Committed WinGet manifests failed validation' }
+            $staged = Get-Item dist/Peek.exe
+          } else {
+            pwsh -NoProfile -File ./scripts/prepare-release.ps1 -Exe $candidate.FullName -ReleaseDate $releaseDate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            pwsh -NoProfile -File ./scripts/check-release.ps1 -Directory dist -CheckFeeds
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $staged = Get-Item dist/Peek.exe
+            $stagedHash = (Get-FileHash $staged.FullName -Algorithm SHA256).Hash
+            if ($stagedHash -ne $candidateHash) { throw 'Staged dist/Peek.exe SHA-256 does not match the candidate EXE' }
+          }
+          $version = $staged.VersionInfo.ProductVersion.Trim()
+          $hash = (Get-FileHash $staged.FullName -Algorithm SHA256).Hash
+          $size = ($staged.Length / 1KB).ToString('0.#', [cultureinfo]::InvariantCulture)
+          Write-Host "Staged ProductVersion: $version"
+          Write-Host "Staged SHA-256: $hash"
+          Write-Host "Staged byte length: $($staged.Length)"
+          Write-Host "Staged KiB size: $size"
+          Write-Host "Staged ReleaseDate UTC: $releaseDate"
+          Write-Host 'Tracked changes:'
+          git status --porcelain
+          $files = @(
+            'dist/Peek.exe',
+            'dist/SHA256SUMS.txt',
+            'README.md',
+            'docs/index.html',
+            'bucket/peek.json',
+            'releases/v1.0.3.md',
+            'packaging/winget/HaBaDEDE.Peek/1.0.3/HaBaDEDE.Peek.yaml',
+            'packaging/winget/HaBaDEDE.Peek/1.0.3/HaBaDEDE.Peek.installer.yaml',
+            'packaging/winget/HaBaDEDE.Peek/1.0.3/HaBaDEDE.Peek.locale.en-US.yaml',
+            'packaging/winget/HaBaDEDE.Peek/1.0.3/HaBaDEDE.Peek.locale.zh-CN.yaml'
+          )
+          foreach ($rel in $files) {
+            if (-not (Test-Path -LiteralPath $rel -PathType Leaf)) { throw "Missing staged file $rel" }
+            $target = Join-Path 'peek-staging' $rel
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $rel -Destination $target
+          }
+
+      - name: Upload staged release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Peek-v1.0.3-staging
+          path: peek-staging/
+          if-no-files-found: error
+          retention-days: 3
