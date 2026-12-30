@@ -1,0 +1,169 @@
+name: Publish Peek 1.0.3
+
+on:
+  push:
+    branches: ["dot/publish-peek-v1.0.3"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: peek-v1.0.3-publish
+  cancel-in-progress: false
+
+env:
+  RELEASE_COMMIT_SHA: 71af9ecee29c2a36669427d51edfe10123bb088a
+  EXPECTED_EXE_SHA256: 5F0D07601C682D1B723EDAB8D88AE81C08C487BD770AC24D84D3E3C30AFDD425
+  RELEASE_TAG: v1.0.3
+
+jobs:
+  verify:
+    if: github.repository == 'Harukafly/Peek' && github.ref == 'refs/heads/dot/publish-peek-v1.0.3' && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Check out staged commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_COMMIT_SHA }}
+          persist-credentials: false
+
+      - name: Verify staged commit and feeds
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ($env:RELEASE_COMMIT_SHA -notmatch '^[0-9a-f]{40}$') { throw 'RELEASE_COMMIT_SHA is not a filled commit SHA' }
+          if ($env:EXPECTED_EXE_SHA256 -notmatch '^[0-9A-Fa-f]{64}$') { throw 'EXPECTED_EXE_SHA256 is not a filled SHA-256' }
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:RELEASE_COMMIT_SHA) { throw "Checked out $head instead of $env:RELEASE_COMMIT_SHA" }
+
+          $exe = Get-Item dist/Peek.exe
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          if ($hash -ne $env:EXPECTED_EXE_SHA256) { throw "dist/Peek.exe SHA-256 $hash does not match the expected digest" }
+          $version = $exe.VersionInfo.ProductVersion.Trim()
+          if ($version -ne '1.0.3') { throw "dist/Peek.exe ProductVersion is $version" }
+          $bucketVersion = (Get-Content bucket/peek.json -Raw | ConvertFrom-Json).version
+          if ($bucketVersion -ne '1.0.3') { throw "bucket/peek.json version is $bucketVersion" }
+          if (!(Test-Path -LiteralPath releases/v1.0.3.md -PathType Leaf)) { throw 'Missing releases/v1.0.3.md' }
+
+          pwsh -NoProfile -File ./scripts/check-release.ps1 -Directory dist -CheckFeeds
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $tag = git ls-remote --tags https://github.com/Harukafly/Peek.git refs/tags/v1.0.3
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify tag absence' }
+          if ($tag) { throw 'Tag v1.0.3 already exists' }
+          $releaseTag = gh api --paginate 'repos/Harukafly/Peek/releases?per_page=100' --jq '.[] | select(.tag_name == "v1.0.3") | .tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify release absence' }
+          if ($releaseTag) { throw 'Release or draft v1.0.3 already exists' }
+
+      - name: Test staged executable
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/ci-smoke.ps1 -Exe ./dist/Peek.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-single-instance.ps1 -Exe ./dist/Peek.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  publish:
+    needs: verify
+    if: github.repository == 'Harukafly/Peek' && github.ref == 'refs/heads/dot/publish-peek-v1.0.3' && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out staged commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_COMMIT_SHA }}
+          persist-credentials: false
+
+      - name: Recheck staged bytes before draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:RELEASE_COMMIT_SHA) { throw "Checked out $head instead of $env:RELEASE_COMMIT_SHA" }
+          $hash = (Get-FileHash dist/Peek.exe -Algorithm SHA256).Hash
+          if ($hash -ne $env:EXPECTED_EXE_SHA256) { throw "dist/Peek.exe SHA-256 $hash does not match the expected digest" }
+          pwsh -NoProfile -File ./scripts/check-release.ps1 -Directory dist -CheckFeeds
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tag = git ls-remote --tags https://github.com/Harukafly/Peek.git refs/tags/v1.0.3
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify tag absence' }
+          if ($tag) { throw 'Tag v1.0.3 already exists' }
+          $releaseTag = gh api --paginate 'repos/Harukafly/Peek/releases?per_page=100' --jq '.[] | select(.tag_name == "v1.0.3") | .tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify release absence' }
+          if ($releaseTag) { throw 'Release or draft v1.0.3 already exists' }
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create v1.0.3 dist/Peek.exe dist/SHA256SUMS.txt --target $env:RELEASE_COMMIT_SHA --draft --notes-file releases/v1.0.3.md --title "Peek 1.0.3"
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed; existing releases were not modified' }
+
+      - name: Verify draft assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $releaseJson = gh release view v1.0.3 --json isDraft,tagName,targetCommitish
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect release' }
+          $release = $releaseJson | ConvertFrom-Json
+          if (-not $release.isDraft) { throw 'Release is not a draft' }
+          if ($release.tagName -ne 'v1.0.3') { throw "Draft tag name is $($release.tagName)" }
+          if ($release.targetCommitish -ne $env:RELEASE_COMMIT_SHA) { throw "Draft target is $($release.targetCommitish)" }
+          New-Item -ItemType Directory -Force -Path draft-assets | Out-Null
+          gh release download v1.0.3 -p Peek.exe -p SHA256SUMS.txt -D draft-assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash draft-assets/Peek.exe -Algorithm SHA256).Hash
+          if ($hash -ne $env:EXPECTED_EXE_SHA256) { throw "Draft Peek.exe SHA-256 $hash does not match the expected digest" }
+          pwsh -NoProfile -File ./scripts/check-release.ps1 -Directory draft-assets -CheckFeeds
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish verified draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release edit v1.0.3 --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the verified draft failed' }
+
+      - name: Verify public tag and download bytes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $releaseJson = gh release view v1.0.3 --json isDraft,tagName,targetCommitish
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect release' }
+          $release = $releaseJson | ConvertFrom-Json
+          if ($release.isDraft) { throw 'Release is still a draft' }
+          if ($release.tagName -ne 'v1.0.3') { throw "Published tag name is $($release.tagName)" }
+
+          $tagLine = git ls-remote --tags https://github.com/Harukafly/Peek.git refs/tags/v1.0.3
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify published tag' }
+          if (-not $tagLine) { throw 'Published tag v1.0.3 was not found' }
+          $tagSha = ($tagLine -split '\s+')[0]
+          $peeled = git ls-remote --tags https://github.com/Harukafly/Peek.git 'refs/tags/v1.0.3^{}'
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify peeled tag' }
+          if ($peeled) { $tagSha = ($peeled -split '\s+')[0] }
+          if ($tagSha -ne $env:RELEASE_COMMIT_SHA) { throw "Tag v1.0.3 resolves to $tagSha" }
+
+          New-Item -ItemType Directory -Force -Path public-assets | Out-Null
+          curl.exe -fsSL -o public-assets/Peek.exe https://github.com/Harukafly/Peek/releases/download/v1.0.3/Peek.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Unauthenticated Peek.exe download failed' }
+          curl.exe -fsSL -o public-assets/SHA256SUMS.txt https://github.com/Harukafly/Peek/releases/download/v1.0.3/SHA256SUMS.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Unauthenticated SHA256SUMS.txt download failed' }
+          $hash = (Get-FileHash public-assets/Peek.exe -Algorithm SHA256).Hash
+          if ($hash -ne $env:EXPECTED_EXE_SHA256) { throw "Public Peek.exe SHA-256 $hash does not match the expected digest" }
+          pwsh -NoProfile -File ./scripts/check-release.ps1 -Directory public-assets -CheckFeeds
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
