@@ -1,6 +1,11 @@
 #include "ui/main_window.h"
 
 #include "core/privilege_helper.h"
+#include "ui/hotkey_map.h"
+#include "ui/shell_menu.h"
+#ifdef PEEK_UI_TEST
+#include "ui/ui_test_os.h"
+#endif
 #include "resource.h"
 
 #include <commctrl.h>
@@ -39,25 +44,14 @@ void ApplyTheme(HWND hwnd) {
     InvalidateRect(hwnd,nullptr,FALSE);
 }
 
-constexpr auto shellKey = L"Software\\Classes\\*\\shell\\Peek.Unlock";
 bool ShellEnabled() {
-    return RegGetValueW(HKEY_CURRENT_USER, shellKey, L"MUIVerb", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+    return ShellMenuRegistered(HKEY_CURRENT_USER);
 }
 void ToggleShell(HWND hwnd) {
-    auto set = [](const wchar_t* sub, const wchar_t* name, const std::wstring& value) {
-        return RegSetKeyValueW(HKEY_CURRENT_USER, sub, name, REG_SZ, value.c_str(),
-                              static_cast<DWORD>((value.size()+1)*sizeof(wchar_t)));
-    };
     wchar_t exe[32768]{};
     GetModuleFileNameW(nullptr, exe, 32768);
-    auto result = ShellEnabled() ? RegDeleteTreeW(HKEY_CURRENT_USER, shellKey) :
-        set(L"Software\\Classes\\*\\shell\\Peek.Unlock\\command", nullptr,
-            std::wstring(L"\"") + exe + L"\" --unlock \"%1\"");
-    if (!result && !ShellEnabled() && RegGetValueW(HKEY_CURRENT_USER,
-        L"Software\\Classes\\*\\shell\\Peek.Unlock\\command", nullptr, RRF_RT_REG_SZ, nullptr,nullptr,nullptr)==ERROR_SUCCESS)
-        result = set(shellKey, L"MUIVerb", L"Peek · Unlock");
+    const LONG result = ApplyShellMenu(HKEY_CURRENT_USER, !ShellEnabled(), exe, true);
     if (result) MessageBoxW(hwnd,L"Explorer menu error",L"Peek",MB_ICONERROR);
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 void CopyResult(HWND hwnd, const FocusSnapshot& s) {
     std::wstring info = s.process.name + L" (PID " + std::to_wstring(s.process.pid) + L")\r\n" +
@@ -136,6 +130,37 @@ std::wstring RectText(const RECT& rect) {
 
 } // namespace
 
+namespace {
+BOOL AppRegisterHotKey(HWND hwnd, int id, UINT modifiers, UINT key) {
+#ifdef PEEK_UI_TEST
+    return UiTestRegisterHotKey(hwnd, id, modifiers, key);
+#else
+    return RegisterHotKey(hwnd, id, modifiers, key);
+#endif
+}
+BOOL AppUnregisterHotKey(HWND hwnd, int id) {
+#ifdef PEEK_UI_TEST
+    return UiTestUnregisterHotKey(hwnd, id);
+#else
+    return UnregisterHotKey(hwnd, id);
+#endif
+}
+BOOL AppNotifyIcon(DWORD message, NOTIFYICONDATAW* data) {
+#ifdef PEEK_UI_TEST
+    return UiTestNotifyIcon(message, data);
+#else
+    return Shell_NotifyIconW(message, data);
+#endif
+}
+int AppMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type) {
+#ifdef PEEK_UI_TEST
+    return UiTestMessageBox(hwnd, text, caption, type);
+#else
+    return MessageBoxW(hwnd, text, caption, type);
+#endif
+}
+} // namespace
+
 MainWindow::MainWindow(EventStore& events, UnlockService& unlock, IconCache& icons)
     : events_(events), unlock_(unlock), icons_(icons) {}
 
@@ -202,12 +227,12 @@ bool MainWindow::Create(HINSTANCE instance, int show_command, std::wstring& erro
 }
 
 void MainWindow::BindKeys(bool alt, std::wstring& error) {
-    UnregisterHotKey(hwnd_,kGhostHotkey);
-    UnregisterHotKey(hwnd_,kFocusHotkey);
-    UINT mods = MOD_CONTROL | MOD_NOREPEAT | (alt ? MOD_ALT : MOD_SHIFT);
+    AppUnregisterHotKey(hwnd_,kGhostHotkey);
+    AppUnregisterHotKey(hwnd_,kFocusHotkey);
+    UINT mods = HotkeyModifiers(alt);
     alt_keys_ = alt;
     for (auto key : {'G','F'}) {
-        if (!RegisterHotKey(hwnd_,key=='G'?kGhostHotkey:kFocusHotkey,mods,key)) {
+        if (!AppRegisterHotKey(hwnd_,key=='G'?kGhostHotkey:kFocusHotkey,mods,key)) {
             error += alt ? L"Ctrl+Alt+" : L"Ctrl+Shift+";
             error += key;
             error += language_ == Language::English ? L" unavailable\n" : L" 不可用\n";
@@ -395,7 +420,7 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
                 if (!error.empty()) {
                     std::wstring ignored;
                     BindKeys(!alt_keys_,ignored);
-                    MessageBoxW(hwnd_,error.c_str(),L"Peek",MB_ICONWARNING);
+                    AppMessageBox(hwnd_,error.c_str(),L"Peek",MB_ICONWARNING);
                 } else {
                     DWORD alt = alt_keys_;
                     RegSetKeyValueW(HKEY_CURRENT_USER,L"Software\\Peek",L"AltKeys",REG_DWORD,&alt,sizeof(alt));
@@ -414,7 +439,7 @@ LRESULT MainWindow::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
             RemovePropW(hwnd_, L"Peek.NormalMainWindow");
             if (focus_ && focus_->Active()) focus_->Stop();
             overlay_.Hide(); RemoveTrayIcon();
-            UnregisterHotKey(hwnd_, kGhostHotkey); UnregisterHotKey(hwnd_, kFocusHotkey);
+            AppUnregisterHotKey(hwnd_, kGhostHotkey); AppUnregisterHotKey(hwnd_, kFocusHotkey);
             PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(hwnd_, message, wparam, lparam);
@@ -634,15 +659,15 @@ void MainWindow::AddTrayIcon() {
     tray_.uCallbackMessage = kTrayMessage;
     tray_.hIcon = LoadIconW(instance_, MAKEINTRESOURCEW(IDI_PEEK));
     lstrcpynW(tray_.szTip, L"Peek", static_cast<int>(std::size(tray_.szTip)));
-    tray_added_ = Shell_NotifyIconW(NIM_ADD, &tray_) != FALSE;
+    tray_added_ = AppNotifyIcon(NIM_ADD, &tray_) != FALSE;
     if (tray_added_) {
         tray_.uVersion = NOTIFYICON_VERSION_4;
-        Shell_NotifyIconW(NIM_SETVERSION, &tray_);
+        AppNotifyIcon(NIM_SETVERSION, &tray_);
     }
 }
 
 void MainWindow::RemoveTrayIcon() {
-    if (tray_added_) Shell_NotifyIconW(NIM_DELETE, &tray_);
+    if (tray_added_) AppNotifyIcon(NIM_DELETE, &tray_);
     tray_added_ = false;
     tray_.hWnd = nullptr;
 }

@@ -40,3 +40,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./build/release/bin/Release/PeekUnlockQueryTest.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and test UI coverage
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          cmake --build build/release --config Release --target PeekUiCoverageTest --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./build/release/bin/Release/PeekUiCoverageTest.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

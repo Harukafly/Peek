@@ -38,6 +38,11 @@ public:
     int Run();
     void SetFocusInspector(FocusInspector* focus) { focus_ = focus; }
     void SetQueryOwners(std::shared_ptr<UnlockService> unlock, std::shared_ptr<ProcessResolver> resolver);
+#ifdef PEEK_UI_TEST
+    [[nodiscard]] int TestTab() const { return static_cast<int>(tab_); }
+    [[nodiscard]] bool TestFileMode() const { return file_mode_; }
+    [[nodiscard]] bool TestAltKeys() const { return alt_keys_; }
+#endif
 #ifdef PEEK_QUERY_TEST
     void SetUnlockQueryFunction(UnlockQuery::Function function);
     void TestBeginUnlock(const std::wstring& path) { QueryUnlock(path); }

@@ -52,3 +52,23 @@ Record working set after 30 seconds idle with:
 ```powershell
 Get-Process Peek | Select-Object Id, WorkingSet64, PrivateMemorySize64, CPU
 ```
+
+## UI coverage test
+
+This target is excluded from the normal Release build.
+
+```powershell
+cmake --build build/release --config Release --target PeekUiCoverageTest --parallel
+./build/release/bin/Release/PeekUiCoverageTest.exe
+```
+
+The test build replaces only the hotkey register, hotkey unregister, tray notify, and hotkey-failure message box calls. It records the requested hotkey id, key, modifiers, and result, including the alternate combination and a failed bind that rolls back. It does not register real hotkeys or add a real tray icon. Shell menu registration uses a hive inside an exclusive temporary directory and does not notify Explorer. The test process and its file-mode child each redirect `HKEY_CURRENT_USER` to their own hive.
+
+Automated checks cover hotkey mapping and dispatch, tray restore messages, tab clicks, language strings and commands, shell command text, command-key removal, and file-mode path and close. The Focus hotkey check only verifies that the message switches to the Focus tab. It does not start or stop the inspector.
+
+## Manual checks not covered by CI
+
+1. The real tray icon is visible, left-click and double-click restore the window, and right-click opens the tray menu.
+2. `Ctrl+Shift+G` / `Ctrl+Shift+F` and `Ctrl+Alt+G` / `Ctrl+Alt+F` work on the desktop, and a conflicting registration reports that the hotkey is unavailable.
+3. Explorer shows **Peek · Unlock** after the shell menu is enabled, the command opens file mode, and disabling the menu removes the entry.
+4. File-mode **Peek · Unlock** from Explorer does not add a tray icon, and closing that window exits the file-mode process.
