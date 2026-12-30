@@ -20,7 +20,7 @@
 <h1>A Command Prompt window flashed and disappeared. What ran?</h1>
 <p>Start Peek and leave it in the tray. The next time CMD or PowerShell flashes on Windows, press Ctrl + Shift + G to see recent processes and windows.</p>
 <ol><li>Match the time of the flash. The window title can tell you more than a generic name like cmd.exe.</li><li>Expand the card to check the executable path and parent process. If an updater launched the command, compare the time with its update history.</li><li>If it happens after sign-in, compare the timestamp and executable path with the last run and actions in Task Scheduler.</li></ol>
-<p class="notice">Ghost cannot recover activity from before it started. Very short headless processes can be missed when Windows restricts event subscriptions. A flash alone does not indicate malware.</p>
+<p class="notice">Ghost cannot recover activity from before it started. If WMI tracing stops after it has started, Ghost falls back to snapshot polling. Very short headless processes can still be missed. A flash alone does not indicate malware.</p>
 <a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">Download Peek.exe · x64</a>
 <figure><img src="../images/peek-ghost-en.png" width="630" height="810" alt="Peek ghost"><figcaption>Sample data</figcaption></figure>
 </article>

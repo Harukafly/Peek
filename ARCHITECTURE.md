@@ -18,6 +18,10 @@ Peek is a question-and-answer utility, not a general task manager or log viewer.
 | `MainWindow` | Tray, hotkeys, cards, tabs and shared process details | Win32, GDI, DWM |
 | `OverlayWindow` | Non-activating inspection highlight | layered topmost Win32 window |
 
+## Launch
+
+A normal launch takes a named mutex. If another normal instance already holds it, the new process looks for the unique marked normal window and tries to restore it. Restore is best effort: Peek asks Windows to show or restore the window and to activate it, and foreground activation is not guaranteed. `--unlock` and `--self-test` remain separate entry points and do not take the normal-launch mutex.
+
 ## Event flow
 
 Ghost owns two capture sources. WMI callbacks enqueue process start/stop records. WinEvent callbacks immediately snapshot title, rectangle and PID because the originating window may already be gone. `EventStore` merges a stop event with a matching start event to compute lifetime and retains the newest 100 records. UI refresh is posted to the main window so capture threads never paint or block on presentation.
@@ -26,11 +30,11 @@ Ghost owns two capture sources. WMI callbacks enqueue process start/stop records
 
 ### Ghost
 
-Ghost prefers WMI trace events without synchronous command-line queries. When denied, it probes SystemBasicProcessInformation at runtime (48 ms wait; PID, sequence, parent, name) and falls back to EnumProcesses (85 ms wait) on older systems. Scheduling and enrichment add latency. Headless processes between samples can be missed. Independent WinEvent hooks retain up to 512 top-level window records for late destroy callbacks.
+Ghost prefers WMI trace events without synchronous command-line queries. If WMI cannot start, or if tracing stops after it has started, Ghost falls back to snapshot polling. It probes SystemBasicProcessInformation at runtime (48 ms wait; PID, sequence, parent, name) and falls back to EnumProcesses (85 ms wait) on older systems. Scheduling and enrichment add latency. Very short headless processes can still be missed. Independent WinEvent hooks retain up to 512 top-level window records for late destroy callbacks.
 
 ### Unlock
 
-Restart Manager is used because Windows maintains the affected-application relationship and returns stable process identity (`PID` plus process start time). The first version intentionally omits remote handle closure and calls neither `RmShutdown` nor native handle-duplication APIs. Termination is an explicit, confirmed action against the selected PID.
+Restart Manager is used because Windows maintains the affected-application relationship and returns stable process identity (`PID` plus process start time). The first version intentionally omits remote handle closure and calls neither `RmShutdown` nor native handle-duplication APIs. Termination is an explicit, confirmed action. Before `TerminateProcess`, Peek checks process identity against the recorded start time. A missing or zero start time refuses termination. A mismatched start time also refuses. This check is identity only.
 
 ### Focus
 
@@ -40,10 +44,11 @@ Win32 supplies the HWND/class/title/process boundary. UI Automation supplies fra
 
 - UI/tray/hotkeys: primary STA thread.
 - WMI process watcher: dedicated MTA worker with a blocking notification enumerator.
+- Unlock query: background worker; the UI polls completion.
 - Focus sampling/UIA: dedicated MTA worker, activated only during inspect mode.
 - WinEvent callbacks: system callback threads; snapshot and enqueue only.
 
-Shared state uses short mutex sections. Shutdown sets stop events, cancels blocking WMI calls by releasing the enumerator, unhooks WinEvent, joins workers, then destroys UI resources.
+Shared state uses short mutex sections. Shutdown signals the Ghost workers, removes WinEvent hooks and joins the monitoring threads. The WMI worker releases its COM objects after enumeration returns. An unfinished Unlock query is detached, so shutdown does not wait for that query.
 
 ## Resource and security posture
 

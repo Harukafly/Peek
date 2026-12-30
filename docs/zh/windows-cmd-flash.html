@@ -20,7 +20,7 @@
 <h1>Windows 黑框一闪而过，怎么查是哪个进程？</h1>
 <p>先打开 Peek 并让它留在托盘。下次 CMD 或 PowerShell 窗口闪过时，按 Ctrl + Shift + G 查看最近的进程和窗口。</p>
 <ol><li>按时间找到刚才的记录。窗口标题可能比 cmd.exe 这个通用名称更有用。</li><li>展开记录，查看程序路径和父进程。例如，父进程是更新程序时，可以对照它的更新时间。</li><li>如果总在登录后出现，打开任务计划程序，对照任务的上次运行时间和操作路径。</li></ol>
-<p class="notice">Ghost 不能追溯启动前的活动。系统限制进程事件订阅时，极短的无窗口进程可能漏捕。仅凭黑框不能判断程序是否有害。</p>
+<p class="notice">Ghost 不能追溯启动前的活动。如果 WMI 追踪在启动后停止，Ghost 会回退到快照轮询。极短的无窗口进程仍可能漏捕。仅凭黑框不能判断程序是否有害。</p>
 <a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">下载 Peek.exe · x64</a>
 <figure><img src="../images/peek-ghost.png" width="630" height="810" alt="Peek ghost"><figcaption>示例数据</figcaption></figure>
 </article>

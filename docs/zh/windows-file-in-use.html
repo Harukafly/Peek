@@ -20,7 +20,7 @@
 <h1>Windows 文件被占用，无法删除或重命名怎么办？</h1>
 <p>出现“文件已在另一程序中打开”时，先查哪个进程正在使用文件。打开 Peek 的解锁页，把文件拖进去，或点击选择文件。</p>
 <ol><li>查看进程名、PID 和程序路径。多个同名程序同时运行时，用 PID 区分。</li><li>先保存工作，再关闭对应文档或应用。把文件重新拖入 Peek，确认占用是否解除。</li><li>回到资源管理器重试。如果只在某个文件夹出错，先确认错误是文件占用还是访问权限不足。</li></ol>
-<p class="notice">Windows Restart Manager 不一定列出所有占用者。结束进程可能丢失未保存的数据，Peek 不会强制关闭文件句柄。</p>
+<p class="notice">Windows Restart Manager 不一定列出所有占用者。结束进程可能丢失未保存的数据，Peek 不会强制关闭文件句柄。如果记录的启动时间缺失或与当前进程不一致，结束进程会被拒绝。</p>
 <a class="button primary" href="https://github.com/Harukafly/Peek/releases/latest/download/Peek.exe">下载 Peek.exe · x64</a>
 <figure><img src="../images/peek-unlock.png" width="630" height="810" alt="Peek unlock"><figcaption>示例数据</figcaption></figure>
 </article>

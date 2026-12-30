@@ -6,13 +6,26 @@ On Windows, update CMake and resource versions, build Release, refresh the previ
 
 Run all commands from a normal, unelevated PowerShell window first. Repeat protected-process checks elevated only when intentionally testing access boundaries.
 
-## Automated smoke test
+## Automated tests
+
+Automated tests now include `scripts/ci-smoke.ps1` with `Peek.exe --self-test`, `scripts/test-single-instance.ps1`, `PeekUnlockQueryTest`, and `PeekUiCoverageTest`.
+
+```powershell
+./scripts/ci-smoke.ps1 -Exe ./build/release/bin/Release/Peek.exe
+./scripts/test-single-instance.ps1 -Exe ./build/release/bin/Release/Peek.exe
+cmake --build build/release --config Release --target PeekUnlockQueryTest --parallel
+./build/release/bin/Release/PeekUnlockQueryTest.exe
+cmake --build build/release --config Release --target PeekUiCoverageTest --parallel
+./build/release/bin/Release/PeekUiCoverageTest.exe
+```
+
+`scripts/test-windows.ps1` still launches Peek, checks that it stays alive, creates a short PowerShell process, and creates a temporary file lock for the manual Unlock step.
 
 ```powershell
 ./scripts/test-windows.ps1 -Exe ./build/release/bin/Release/Peek.exe
 ```
 
-The script launches Peek, checks that it stays alive, creates a short PowerShell process, and creates a temporary file lock for the manual Unlock step.
+Real tray visibility, desktop hotkeys, Explorer menu visibility, and the manual checklist still need a person.
 
 ## Release checks (1.0.0 and later)
 

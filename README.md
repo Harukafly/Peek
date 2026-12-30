@@ -94,7 +94,8 @@ scoop install peek
 1. 下载 `Peek.exe`。
 2. 双击运行，不需要安装。
 3. Peek 启动后会显示主窗口，并在任务栏右下角创建托盘图标。
-4. 如果 Windows SmartScreen 提示未知发布者，请先确认文件来自本仓库；当前版本尚未进行商业代码签名。
+4. 再次普通启动时，Peek 会尝试恢复已有的普通主窗口。这是尽力而为，不保证窗口一定获得前台焦点。`Peek.exe --unlock <文件>` 和 `Peek.exe --self-test` 仍是独立入口。
+5. 如果 Windows SmartScreen 提示未知发布者，请先确认文件来自本仓库；当前版本尚未进行商业代码签名。
 
 > 系统要求：Windows 10 或 Windows 11，x64。
 
@@ -122,7 +123,7 @@ Ghost 在后台观察短生命周期的进程和顶层窗口事件。当命令�
 3. 点击记录可展开路径和父进程等详细信息。
 4. 可从记录中打开程序所在位置，或直接进入 Focus 探查模式。
 
-Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径可能来不及读取，卡片不显示命令行；如果 WMI 订阅被系统策略阻止，Peek 会自动切换到轻量进程快照模式。比采样间隔更短的无窗口进程仍可能漏捕。
+Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文件。进程已经退出后，路径可能来不及读取，卡片不显示命令行。如果 WMI 追踪无法启动，或启动后中途停止，Ghost 会回退到轻量进程快照轮询。极短的无窗口进程仍可能漏捕。
 
 ### 解锁 Unlock
 
@@ -138,6 +139,8 @@ Ghost 只在内存中保留最近约 100 条事件，不会创建后台日志文
 4. 根据需要打开程序所在位置，或者在确认提示后结束进程。
 
 Peek 使用 Windows 官方 Restart Manager 查询占用者。第一版不会强制关闭任意 Handle，以避免文件损坏和系统不稳定。驱动程序、内存映射或 Restart Manager 无法识别的内核占用，可能不会出现在结果中。
+
+结束进程时会核对进程身份。如果记录的启动时间缺失或为零，Peek 会拒绝结束；如果当前启动时间与记录不一致，也会拒绝。
 
 > 结束进程可能导致未保存的数据丢失。请先尝试正常关闭对应程序。
 
@@ -202,6 +205,8 @@ README 语言也可以通过页面顶部的 [简体中文](#readme-zh) / [Englis
 
 - **最小化到托盘**：隐藏主窗口，但继续捕获 Ghost 事件并响应快捷键。
 - **退出 Peek**：完全结束程序、后台监听和全局快捷键。
+
+退出 Peek 时不会等待尚未完成的 Unlock 查询。
 
 勾选“记住我的选择”后，以后会直接执行该操作。你可以随时右键托盘图标并打开“设置”，改为：
 
@@ -304,7 +309,8 @@ The repository copy at [dist/Peek.exe](dist/Peek.exe) also corresponds to the cu
 1. Download `Peek.exe`.
 2. Run it directly; no installation is required.
 3. Peek opens its main window and adds an icon to the notification area.
-4. The current build is not commercially code-signed. If SmartScreen reports an unknown publisher, first confirm that the file came from this repository.
+4. A second normal launch tries to restore the existing normal window. This is best effort and does not guarantee foreground activation. `Peek.exe --unlock <file>` and `Peek.exe --self-test` remain separate entry points.
+5. The current build is not commercially code-signed. If SmartScreen reports an unknown publisher, first confirm that the file came from this repository.
 
 > Requirements: Windows 10 or Windows 11, x64.
 
@@ -325,7 +331,7 @@ Records include as much of the following as Windows makes available:
 - Parent process and parent executable path
 - Window title
 
-Select a card to expand its details. Ghost keeps only the latest 100 events in memory and writes no background log. Ghost cards omit command lines. Paths are best-effort for processes that exit very quickly. If local policy blocks WMI subscriptions, Peek automatically falls back to lightweight snapshots. Very brief headless processes may be missed. Window events remain event-driven.
+Select a card to expand its details. Ghost keeps only the latest 100 events in memory and writes no background log. Ghost cards omit command lines. Paths are best-effort for processes that exit very quickly. If WMI tracing cannot start, or if it stops after it has started, Ghost falls back to snapshot polling. Very short headless processes can still be missed. Window events remain event-driven.
 
 ### Unlock
 
@@ -334,6 +340,8 @@ Select a card to expand its details. Ghost keeps only the latest 100 events in m
 Open **Unlock**, drop a file onto the window or use the file picker, and Peek lists the applications that Windows reports as using it. Each result can show the process name, PID, and executable path. You can reveal the executable or terminate the process after confirmation.
 
 Unlock uses the official Windows Restart Manager API. It intentionally does not force-close arbitrary handles, which could corrupt data or destabilize an application. Kernel drivers, memory mappings, and owners that Restart Manager cannot identify may not appear.
+
+Terminate checks process identity. If the recorded start time is missing or zero, Peek refuses to terminate. A mismatched start time is also refused.
 
 > Terminating a process can discard unsaved work. Try closing the application normally first.
 
@@ -386,6 +394,8 @@ The first time you click `X`, Peek asks whether it should:
 
 - **Minimize to tray:** hide the window while Ghost capture and hotkeys remain active.
 - **Exit Peek:** stop the application, listeners, and global hotkeys completely.
+
+Exiting Peek does not wait for an unfinished Unlock query.
 
 Enable **Remember my choice** to apply the selection automatically next time. You can reset it from tray **Settings** to **Ask every time**, **Minimize to tray**, or **Exit Peek**. Language and close behavior are stored only for the current Windows user in the local registry.
 
