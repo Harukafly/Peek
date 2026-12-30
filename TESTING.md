@@ -2,7 +2,23 @@
 
 ## Release staging
 
-On Windows, update CMake and resource versions, build Release, refresh the previews below, and write bilingual notes in `releases/vX.Y.Z.md`. Run `pwsh -File scripts/prepare-release.ps1 -Exe build/release/bin/Release/Peek.exe` once from a clean checkout with WinGet installed. Review the generated diff and binary hash before pushing. Tag the reviewed commit only. The tag workflow builds source, tests both binaries, publishes the tested dist bytes and checks the downloaded package against both manifests. Check Pages and Scoop after deployment. WinGet submission remains a separate authenticated step; Microsoft controls approval.
+On Windows, update CMake and resource versions, build Release, and write bilingual notes in `releases/vX.Y.Z.md`. Preview images remain historical samples unless regenerated. Stage in two steps from a clean checkout with WinGet installed.
+
+Trial, read-only:
+
+```powershell
+pwsh -File scripts/prepare-release.ps1 -Exe build/release/bin/Release/Peek.exe
+```
+
+The trial checks that the EXE is PE x64, runs smoke and single-instance tests, and prints ProductVersion, SHA-256, byte length, and KiB size. It does not write README, docs, notes, Scoop, dist, or WinGet manifests.
+
+Formal staging requires the actual UTC release date:
+
+```powershell
+pwsh -File scripts/prepare-release.ps1 -Exe build/release/bin/Release/Peek.exe -ReleaseDate yyyy-MM-dd
+```
+
+Formal staging preflights the text updates, validates the four WinGet manifests in a temporary directory, then writes the release files. The Scoop bucket version is written last. Review the generated diff and binary hash before pushing. Tag the reviewed commit only. The tag workflow builds source, tests both binaries, publishes the tested dist bytes and checks the downloaded package against both manifests. Check Pages and Scoop after deployment. WinGet submission remains a separate authenticated step; Microsoft controls approval.
 
 Run all commands from a normal, unelevated PowerShell window first. Repeat protected-process checks elevated only when intentionally testing access boundaries.
 

@@ -48,6 +48,8 @@ Check the WinGet version first. If it lists an earlier version, use the release 
 <img src="docs/images/peek-demo-hd.gif" width="960" alt="Peek feature demo">
 </div>
 
+历史示例：总览图、GIF、社交预览图和演示视频来自 1.0.2，不是新的 1.0.3 截图。 Historical samples: the overview, GIF, social preview, and demo video are from 1.0.2, not new 1.0.3 screenshots.
+
 ---
 
 <a id="readme-zh"></a>

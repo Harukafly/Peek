@@ -49,3 +49,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./build/release/bin/Release/PeekUiCoverageTest.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Record built EXE identity
+        shell: pwsh
+        run: |
+          $exe = Get-Item ./build/release/bin/Release/Peek.exe
+          $productVersion = $exe.VersionInfo.ProductVersion
+          $sha256 = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $byteLength = $exe.Length
+          $kibSize = ($byteLength / 1KB).ToString('0.#', [cultureinfo]::InvariantCulture)
+          Write-Host "ProductVersion: $productVersion"
+          Write-Host "SHA-256: $sha256"
+          Write-Host "Byte length: $byteLength"
+          Write-Host "KiB size: $kibSize"
